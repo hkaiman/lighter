@@ -247,9 +247,16 @@ the installer is built so the embedded executable is signed too.
   the process was force-killed. If it is never relaunched, the tint may remain until Windows
   resets the ramp (sign-out or driver restart).
 
+## Roadmap
+
+The phased plan for the Lighter Adaptive Engine — context-aware app profiles, ambient light,
+workspaces, color matching, OSD replacement, remote API and optional AI — is in
+[docs/adaptive-engine-roadmap.md](docs/adaptive-engine-roadmap.md).
+
 ## License
 
 [MIT](LICENSE)
+
 
 
 

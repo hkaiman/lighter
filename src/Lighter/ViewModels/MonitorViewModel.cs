@@ -15,10 +15,12 @@ public sealed class MonitorViewModel : INotifyPropertyChanged
 
     public MonitorViewModel(
         MonitorDevice device,
+        string settingsKey,
         Func<MonitorViewModel, int, bool> apply,
         Action<MonitorViewModel> onFailure)
     {
         Device = device;
+        SettingsKey = settingsKey;
         _apply = apply;
         _onFailure = onFailure;
         _percent = device.Percent;
@@ -30,6 +32,7 @@ public sealed class MonitorViewModel : INotifyPropertyChanged
     }
 
     public MonitorDevice Device { get; }
+    public string SettingsKey { get; }
     public int Number => Device.Number;
     public bool IsSupported => Device.Supported;
     public bool IsPrimary => Device.IsPrimary;

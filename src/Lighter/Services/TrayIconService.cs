@@ -9,17 +9,20 @@ public sealed class TrayIconService : IDisposable
     private readonly Window _window;
     private readonly Forms.NotifyIcon _icon;
     private readonly Forms.ContextMenuStrip _menu;
+    private readonly Action _exit;
+    private bool _balloonShown;
     private bool _disposed;
 
-    public TrayIconService(Window window)
+    public TrayIconService(Window window, Action exit)
     {
         _window = window;
+        _exit = exit;
 
         var showItem = new Forms.ToolStripMenuItem("Show Lighter");
         showItem.Click += (_, _) => ShowWindow();
 
         var exitItem = new Forms.ToolStripMenuItem("Exit");
-        exitItem.Click += (_, _) => ExitApplication();
+        exitItem.Click += (_, _) => _exit();
 
         _menu = new Forms.ContextMenuStrip();
         _menu.Items.Add(showItem);
@@ -52,9 +55,27 @@ public sealed class TrayIconService : IDisposable
         _window.Focus();
     }
 
-    private static void ExitApplication()
+    public void NotifyMinimized()
     {
-        System.Windows.Application.Current?.Shutdown();
+        if (_balloonShown)
+        {
+            return;
+        }
+
+        _balloonShown = true;
+
+        try
+        {
+            _icon.ShowBalloonTip(
+                2500,
+                "Lighter",
+                "Lighter is still running in the notification area.",
+                Forms.ToolTipIcon.Info);
+        }
+        catch
+        {
+            // notifications are best-effort
+        }
     }
 
     private static Drawing.Icon LoadIcon()

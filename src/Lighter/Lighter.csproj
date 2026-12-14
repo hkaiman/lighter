@@ -13,7 +13,7 @@
     <AssemblyTitle>Lighter</AssemblyTitle>
     <Description>Control the brightness of each monitor individually on Windows.</Description>
     <Authors>hkaiman</Authors>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <NoWarn>$(NoWarn);WFO0003</NoWarn>

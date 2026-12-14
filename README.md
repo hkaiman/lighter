@@ -19,6 +19,9 @@ brighten everything at once.
 - Laptop internal panels are controlled through **WMI** when DDC/CI is unavailable.
 - Displays with no hardware brightness control get **software dimming** via a click-through overlay, so every screen stays adjustable.
 - A master **All displays** slider that follows all monitors.
+- **Remembers** each display's level and restores it on launch.
+- **Global hotkeys**: `Ctrl+Alt+↑ / ↓` for all displays, `Ctrl+Alt+L` to show or hide the window.
+- **Start with Windows**, and optional **close/minimize to tray**.
 - Automatic re-scan when a display is connected or disconnected.
 - A notification-area icon: double-click to show the window, right-click to exit.
 - Clean, dark WPF interface with no background services or separate processes.
@@ -64,6 +67,9 @@ The output is written to `dist\Lighter.exe`.
   docks or capture paths that drop DDC), Lighter places a click-through black overlay exactly
   over that monitor and scales its opacity with the slider. This darkens the image but cannot
   change a physical backlight.
+- **Settings** — Brightness levels are saved to `%LOCALAPPDATA%\Lighter\settings.json` and
+  keyed by monitor hardware ID. "Start with Windows" registers the app under the current
+  user's `Run` key in the registry.
 
 ## Notes and limitations
 

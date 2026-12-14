@@ -6,7 +6,7 @@
         mc:Ignorable="d"
         Title="Lighter"
         Width="620"
-        Height="640"
+        Height="680"
         MinWidth="500"
         MinHeight="460"
         WindowStartupLocation="CenterScreen"
@@ -22,6 +22,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
@@ -207,7 +208,36 @@
             </Grid>
         </ScrollViewer>
 
-        <Grid Grid.Row="3" Margin="28,14,28,18">
+        <Border Grid.Row="3"
+                Margin="28,10,28,0"
+                Padding="16,12"
+                CornerRadius="12"
+                Background="{StaticResource SurfaceBrush}"
+                BorderBrush="{StaticResource StrokeBrush}"
+                BorderThickness="1">
+            <StackPanel>
+                <WrapPanel>
+                    <CheckBox Content="Start with Windows"
+                              IsChecked="{Binding StartWithWindows}"
+                              Style="{StaticResource LighterCheckBox}" />
+                    <CheckBox Content="Close to tray"
+                              Margin="20,0,0,0"
+                              IsChecked="{Binding CloseToTray}"
+                              Style="{StaticResource LighterCheckBox}" />
+                    <CheckBox Content="Minimize to tray"
+                              Margin="20,0,0,0"
+                              IsChecked="{Binding MinimizeToTray}"
+                              Style="{StaticResource LighterCheckBox}" />
+                </WrapPanel>
+                <TextBlock Text="Global hotkeys: Ctrl+Alt+↑ / ↓ adjust all displays · Ctrl+Alt+L show/hide"
+                           FontSize="10.5"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           Margin="0,9,0,0"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="4" Margin="28,12,28,16">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Ellipse Width="6" Height="6"
                          Fill="{StaticResource AccentBrush}"

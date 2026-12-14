@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Threading;
 using Lighter.Infrastructure;
+using Lighter.Models;
 using Lighter.Services;
 
 namespace Lighter.ViewModels;
@@ -13,20 +14,39 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly MonitorService _service = new();
     private readonly SoftwareDimService _softwareDim = new();
     private readonly DispatcherTimer _displayChangeDebounce;
+    private readonly DispatcherTimer _saveDebounce;
+    private readonly AppSettings _settings;
     private bool _busy;
     private bool _loading = true;
+    private bool _applyingGlobal;
     private bool _isOverlayActive;
+    private bool _minimizeToTray;
+    private bool _closeToTray;
+    private bool _startWithWindows;
     private double _globalPercent = 70;
     private string _status = "Ready.";
 
     public MainViewModel()
     {
+        _settings = SettingsStore.Load();
+        _minimizeToTray = _settings.MinimizeToTray;
+        _closeToTray = _settings.CloseToTray;
+        _startWithWindows = StartupService.IsEnabled;
+
         RefreshCommand = new RelayCommand(() => _ = RefreshAsync(), () => !_busy);
+
         _displayChangeDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
         _displayChangeDebounce.Tick += (_, _) =>
         {
             _displayChangeDebounce.Stop();
             _ = RefreshAsync();
+        };
+
+        _saveDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+        _saveDebounce.Tick += (_, _) =>
+        {
+            _saveDebounce.Stop();
+            SaveNow();
         };
     }
 
@@ -35,6 +55,21 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public RelayCommand RefreshCommand { get; }
 
     public bool HasDisplays => Monitors.Count > 0;
+
+    public bool IsBusy
+    {
+        get => _busy;
+        private set
+        {
+            if (_busy == value)
+            {
+                return;
+            }
+
+            _busy = value;
+            OnPropertyChanged();
+        }
+    }
 
     public bool IsOverlayActive
     {
@@ -51,18 +86,59 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    public bool IsBusy
+    public bool MinimizeToTray
     {
-        get => _busy;
-        private set
+        get => _minimizeToTray;
+        set
         {
-            if (_busy == value)
+            if (_minimizeToTray == value)
             {
                 return;
             }
 
-            _busy = value;
+            _minimizeToTray = value;
             OnPropertyChanged();
+            ScheduleSave();
+        }
+    }
+
+    public bool CloseToTray
+    {
+        get => _closeToTray;
+        set
+        {
+            if (_closeToTray == value)
+            {
+                return;
+            }
+
+            _closeToTray = value;
+            OnPropertyChanged();
+            ScheduleSave();
+        }
+    }
+
+    public bool StartWithWindows
+    {
+        get => _startWithWindows;
+        set
+        {
+            if (_startWithWindows == value)
+            {
+                return;
+            }
+
+            _startWithWindows = value;
+            OnPropertyChanged();
+
+            StartupService.SetEnabled(value);
+
+            var actual = StartupService.IsEnabled;
+            if (actual != _startWithWindows)
+            {
+                _startWithWindows = actual;
+                OnPropertyChanged();
+            }
         }
     }
 
@@ -86,9 +162,17 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 return;
             }
 
-            foreach (var monitor in Monitors)
+            _applyingGlobal = true;
+            try
             {
-                monitor.Percent = clamped;
+                foreach (var monitor in Monitors)
+                {
+                    monitor.Percent = clamped;
+                }
+            }
+            finally
+            {
+                _applyingGlobal = false;
             }
         }
     }
@@ -110,10 +194,22 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    public void NudgeMaster(double delta)
+    {
+        GlobalPercent = _globalPercent + delta;
+    }
+
     public void ScheduleRefresh()
     {
         _displayChangeDebounce.Stop();
         _displayChangeDebounce.Start();
+    }
+
+    public void SaveNow()
+    {
+        _settings.MinimizeToTray = _minimizeToTray;
+        _settings.CloseToTray = _closeToTray;
+        SettingsStore.Save(_settings);
     }
 
     private async Task RefreshAsync()
@@ -130,6 +226,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         try
         {
             var devices = await Task.Run(_service.Refresh);
+            var keys = BuildKeys(devices);
+            var pendingApply = new List<MonitorDevice>();
 
             _loading = true;
             try
@@ -137,15 +235,31 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 foreach (var existing in Monitors)
                 {
                     existing.Stop();
+                    existing.PropertyChanged -= OnMonitorPropertyChanged;
                 }
 
                 _softwareDim.Reset();
                 IsOverlayActive = false;
 
+                foreach (var device in devices)
+                {
+                    if (_settings.MonitorBrightness.TryGetValue(keys[device], out var saved))
+                    {
+                        saved = Math.Clamp(saved, 0, 100);
+                        if (saved != device.Percent)
+                        {
+                            device.Percent = saved;
+                            pendingApply.Add(device);
+                        }
+                    }
+                }
+
                 Monitors.Clear();
                 foreach (var device in devices)
                 {
-                    Monitors.Add(new MonitorViewModel(device, ApplyBrightness, ReportFailure));
+                    var monitor = new MonitorViewModel(device, keys[device], ApplyBrightness, ReportFailure);
+                    monitor.PropertyChanged += OnMonitorPropertyChanged;
+                    Monitors.Add(monitor);
                 }
 
                 if (devices.Count > 0)
@@ -171,6 +285,18 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             {
                 _loading = false;
             }
+
+            foreach (var device in pendingApply)
+            {
+                var monitor = Monitors.FirstOrDefault(m => ReferenceEquals(m.Device, device));
+                if (monitor is null)
+                {
+                    continue;
+                }
+
+                var percent = device.Percent;
+                _ = Task.Run(() => ApplyBrightness(monitor, percent));
+            }
         }
         catch (Exception ex)
         {
@@ -181,6 +307,31 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             IsBusy = false;
             RefreshCommand.RaiseCanExecuteChanged();
         }
+    }
+
+    private static Dictionary<MonitorDevice, string> BuildKeys(IReadOnlyList<MonitorDevice> devices)
+    {
+        var keys = new Dictionary<MonitorDevice, string>();
+        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var device in devices)
+        {
+            var stem = string.IsNullOrWhiteSpace(device.HardwareId)
+                ? device.DeviceName
+                : device.HardwareId;
+
+            if (!string.IsNullOrWhiteSpace(device.Description))
+            {
+                stem += "|" + device.Description;
+            }
+
+            counts.TryGetValue(stem, out var count);
+            count++;
+            counts[stem] = count;
+            keys[device] = count == 1 ? stem : $"{stem}#{count}";
+        }
+
+        return keys;
     }
 
     private bool ApplyBrightness(MonitorViewModel monitor, int percent)
@@ -223,6 +374,36 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         IsOverlayActive = Monitors.Any(m => m.UsesSoftwareDim && m.Percent < 99.5);
     }
 
+    private void OnMonitorPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(MonitorViewModel.Percent) || sender is not MonitorViewModel monitor)
+        {
+            return;
+        }
+
+        _settings.MonitorBrightness[monitor.SettingsKey] = (int)Math.Round(monitor.Percent);
+        ScheduleSave();
+
+        if (_applyingGlobal || Monitors.Count == 0)
+        {
+            return;
+        }
+
+        var average = Math.Round(Monitors.Average(m => m.Percent));
+        if (Math.Abs(average - _globalPercent) >= 0.5)
+        {
+            _globalPercent = average;
+            OnPropertyChanged(nameof(GlobalPercent));
+            OnPropertyChanged(nameof(GlobalPercentLabel));
+        }
+    }
+
+    private void ScheduleSave()
+    {
+        _saveDebounce.Stop();
+        _saveDebounce.Start();
+    }
+
     private void ReportFailure(MonitorViewModel monitor)
     {
         var dispatcher = Application.Current?.Dispatcher;
@@ -241,6 +422,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public void Dispose()
     {
         _displayChangeDebounce.Stop();
+        _saveDebounce.Stop();
+        SaveNow();
         _softwareDim.Dispose();
         _service.Dispose();
     }

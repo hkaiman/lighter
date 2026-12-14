@@ -1,0 +1,52 @@
+using System.IO;
+using System.Text.Json;
+using Lighter.Models;
+
+namespace Lighter.Services;
+
+public static class SettingsStore
+{
+    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+
+    private static string DirectoryPath { get; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Lighter");
+
+    private static string FilePath { get; } = Path.Combine(DirectoryPath, "settings.json");
+
+    public static AppSettings Load()
+    {
+        try
+        {
+            if (File.Exists(FilePath))
+            {
+                var json = File.ReadAllText(FilePath);
+                var settings = JsonSerializer.Deserialize<AppSettings>(json, Options);
+                if (settings is not null)
+                {
+                    settings.MonitorBrightness ??= new Dictionary<string, int>();
+                    return settings;
+                }
+            }
+        }
+        catch
+        {
+            // fall through to defaults
+        }
+
+        return new AppSettings();
+    }
+
+    public static void Save(AppSettings settings)
+    {
+        try
+        {
+            Directory.CreateDirectory(DirectoryPath);
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(settings, Options));
+        }
+        catch
+        {
+            // settings are best-effort
+        }
+    }
+}

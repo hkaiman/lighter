@@ -9,7 +9,10 @@ namespace Lighter;
 public partial class MainWindow : Window
 {
     private const int WmDisplayChange = 0x007E;
+    private const int WmPowerBroadcast = 0x0218;
     private const int WmHotkey = 0x0312;
+    private const int PbtApmResumeAutomatic = 0x0012;
+    private const int PbtApmResumeSuspend = 0x0007;
 
     private const int HotkeyMasterUp = 0x4C01;
     private const int HotkeyMasterDown = 0x4C02;
@@ -32,7 +35,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _viewModel = new MainViewModel();
-        _trayIcon = new TrayIconService(this, RequestExit);
+        _trayIcon = new TrayIconService(this, RequestExit, _viewModel.Presets, _viewModel.ApplyPreset);
         DataContext = _viewModel;
 
         SourceInitialized += OnSourceInitialized;
@@ -97,6 +100,12 @@ public partial class MainWindow : Window
         if (message == WmDisplayChange)
         {
             _viewModel.ScheduleRefresh();
+        }
+        else if (message == WmPowerBroadcast
+                 && (wParam.ToInt32() == PbtApmResumeAutomatic || wParam.ToInt32() == PbtApmResumeSuspend))
+        {
+            _viewModel.ScheduleRefresh(delayMs: 1500, forceReapplySaved: true);
+            handled = true;
         }
         else if (message == WmHotkey)
         {
@@ -191,6 +200,16 @@ public partial class MainWindow : Window
     private void OnSessionEnding(object sender, SessionEndingCancelEventArgs e)
     {
         _exiting = true;
+    }
+
+    private void OnDiagnosticsClick(object sender, RoutedEventArgs e)
+    {
+        var window = new DiagnosticsWindow(_viewModel.BuildDiagnosticsReport())
+        {
+            Owner = this
+        };
+
+        window.ShowDialog();
     }
 
     private void ApplyDarkTitleBar()

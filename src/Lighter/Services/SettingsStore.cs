@@ -14,6 +14,8 @@ public static class SettingsStore
 
     private static string FilePath { get; } = Path.Combine(DirectoryPath, "settings.json");
 
+    public static string Location => FilePath;
+
     public static AppSettings Load()
     {
         try
@@ -25,6 +27,7 @@ public static class SettingsStore
                 if (settings is not null)
                 {
                     settings.MonitorBrightness ??= new Dictionary<string, int>();
+                    settings.Presets ??= new List<BrightnessPreset>();
                     return settings;
                 }
             }

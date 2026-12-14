@@ -1,6 +1,9 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows;
 using System.Windows.Threading;
 using Lighter.Infrastructure;
@@ -19,6 +22,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _busy;
     private bool _loading = true;
     private bool _applyingGlobal;
+    private bool _forceReapplySaved;
     private bool _isOverlayActive;
     private bool _minimizeToTray;
     private bool _closeToTray;
@@ -29,11 +33,23 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public MainViewModel()
     {
         _settings = SettingsStore.Load();
+        if (_settings.Presets.Count == 0)
+        {
+            _settings.Presets = BrightnessPreset.CreateDefaults();
+        }
+
         _minimizeToTray = _settings.MinimizeToTray;
         _closeToTray = _settings.CloseToTray;
         _startWithWindows = StartupService.IsEnabled;
 
         RefreshCommand = new RelayCommand(() => _ = RefreshAsync(), () => !_busy);
+        ApplyPresetCommand = new RelayCommand<BrightnessPreset>(preset =>
+        {
+            if (preset is not null)
+            {
+                ApplyPreset(preset);
+            }
+        });
 
         _displayChangeDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
         _displayChangeDebounce.Tick += (_, _) =>
@@ -52,7 +68,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public ObservableCollection<MonitorViewModel> Monitors { get; } = new();
 
+    public IReadOnlyList<BrightnessPreset> Presets => _settings.Presets;
+
     public RelayCommand RefreshCommand { get; }
+
+    public RelayCommand<BrightnessPreset> ApplyPresetCommand { get; }
 
     public bool HasDisplays => Monitors.Count > 0;
 
@@ -199,8 +219,30 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         GlobalPercent = _globalPercent + delta;
     }
 
-    public void ScheduleRefresh()
+    public void ApplyPreset(BrightnessPreset preset)
     {
+        var dispatcher = Application.Current?.Dispatcher;
+
+        void Apply() => GlobalPercent = preset.Percent;
+
+        if (dispatcher is null || dispatcher.CheckAccess())
+        {
+            Apply();
+        }
+        else
+        {
+            dispatcher.BeginInvoke(Apply);
+        }
+    }
+
+    public void ScheduleRefresh(int delayMs = 700, bool forceReapplySaved = false)
+    {
+        if (forceReapplySaved)
+        {
+            _forceReapplySaved = true;
+        }
+
+        _displayChangeDebounce.Interval = TimeSpan.FromMilliseconds(delayMs);
         _displayChangeDebounce.Stop();
         _displayChangeDebounce.Start();
     }
@@ -227,6 +269,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             var devices = await Task.Run(_service.Refresh);
             var keys = BuildKeys(devices);
+            var forceReapply = _forceReapplySaved;
+            _forceReapplySaved = false;
             var pendingApply = new List<MonitorDevice>();
 
             _loading = true;
@@ -246,7 +290,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                     if (_settings.MonitorBrightness.TryGetValue(keys[device], out var saved))
                     {
                         saved = Math.Clamp(saved, 0, 100);
-                        if (saved != device.Percent)
+                        if (forceReapply || saved != device.Percent)
                         {
                             device.Percent = saved;
                             pendingApply.Add(device);
@@ -419,6 +463,49 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    public string BuildDiagnosticsReport()
+    {
+        var report = new StringBuilder();
+        var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "unknown";
+
+        report.AppendLine($"Lighter {version}");
+        report.AppendLine($"OS: {RuntimeInformation.OSDescription}");
+        report.AppendLine($"Runtime: {RuntimeInformation.FrameworkDescription}");
+        report.AppendLine($"Process: {Environment.ProcessPath}");
+        report.AppendLine($"Settings: {SettingsStore.Location}");
+        report.AppendLine($"Start with Windows: {StartWithWindows}");
+        report.AppendLine($"Tray: close={CloseToTray}, minimize={MinimizeToTray}");
+        report.AppendLine("Hotkeys: Ctrl+Alt+Up/Down (master), Ctrl+Alt+L (show/hide)");
+        report.AppendLine($"Presets: {string.Join(", ", Presets.Select(p => $"{p.Name} {p.Percent}%"))}");
+        report.AppendLine($"Software dim overlay active: {IsOverlayActive}");
+        report.AppendLine();
+        report.AppendLine($"Displays ({Monitors.Count}):");
+
+        foreach (var monitor in Monitors)
+        {
+            var device = monitor.Device;
+            var backend = device.Supported
+                ? (device.Backend == BrightnessBackend.Wmi ? "WMI" : "DDC/CI")
+                : "Software dim";
+
+            report.AppendLine($"  Display {monitor.Number}{(device.IsPrimary ? " (primary)" : "")}: {device.Description}");
+            report.AppendLine($"    Device: {device.DeviceName}");
+            report.AppendLine($"    Hardware ID: {device.HardwareId}");
+            report.AppendLine($"    Resolution: {device.Width} x {device.Height}");
+            report.AppendLine($"    Backend: {backend}");
+            report.AppendLine($"    Current: {monitor.Percent}% (range {device.Minimum}-{device.Maximum})");
+            if (!string.IsNullOrWhiteSpace(device.WmiInstance))
+            {
+                report.AppendLine($"    WMI: {device.WmiInstance}");
+            }
+
+            report.AppendLine($"    Status: {device.Diagnostics}");
+            report.AppendLine();
+        }
+
+        return report.ToString();
+    }
+
     public void Dispose()
     {
         _displayChangeDebounce.Stop();
@@ -433,3 +520,4 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
+

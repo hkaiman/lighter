@@ -21,6 +21,7 @@ public sealed class MonitorDevice
 
     public BrightnessBackend Backend { get; set; } = BrightnessBackend.Ddc;
     public string? WmiInstance { get; set; }
+    public string Diagnostics { get; set; } = string.Empty;
     public bool Supported { get; set; }
     public int Minimum { get; set; }
     public int Maximum { get; set; }

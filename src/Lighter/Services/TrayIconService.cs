@@ -1,4 +1,5 @@
 using System.Windows;
+using Lighter.Models;
 using Forms = System.Windows.Forms;
 using Drawing = System.Drawing;
 
@@ -10,22 +11,42 @@ public sealed class TrayIconService : IDisposable
     private readonly Forms.NotifyIcon _icon;
     private readonly Forms.ContextMenuStrip _menu;
     private readonly Action _exit;
+    private readonly Action<BrightnessPreset> _applyPreset;
     private bool _balloonShown;
     private bool _disposed;
 
-    public TrayIconService(Window window, Action exit)
+    public TrayIconService(
+        Window window,
+        Action exit,
+        IReadOnlyList<BrightnessPreset> presets,
+        Action<BrightnessPreset> applyPreset)
     {
         _window = window;
         _exit = exit;
+        _applyPreset = applyPreset;
 
         var showItem = new Forms.ToolStripMenuItem("Show Lighter");
         showItem.Click += (_, _) => ShowWindow();
+
+        var presetMenu = new Forms.ToolStripMenuItem("Presets");
+        foreach (var preset in presets)
+        {
+            var captured = preset;
+            var item = new Forms.ToolStripMenuItem($"{preset.Name} ({preset.Percent}%)");
+            item.Click += (_, _) => _applyPreset(captured);
+            presetMenu.DropDownItems.Add(item);
+        }
 
         var exitItem = new Forms.ToolStripMenuItem("Exit");
         exitItem.Click += (_, _) => _exit();
 
         _menu = new Forms.ContextMenuStrip();
         _menu.Items.Add(showItem);
+        if (presetMenu.DropDownItems.Count > 0)
+        {
+            _menu.Items.Add(presetMenu);
+        }
+
         _menu.Items.Add(new Forms.ToolStripSeparator());
         _menu.Items.Add(exitItem);
 

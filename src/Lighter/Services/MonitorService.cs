@@ -127,7 +127,8 @@ public sealed class MonitorService : IDisposable
                 Height = height,
                 Left = info.Monitor.Left,
                 Top = info.Monitor.Top,
-                IsPrimary = isPrimary
+                IsPrimary = isPrimary,
+                Diagnostics = "No physical monitor handle exposed by Windows."
             });
             return;
         }
@@ -143,7 +144,8 @@ public sealed class MonitorService : IDisposable
                 Height = height,
                 Left = info.Monitor.Left,
                 Top = info.Monitor.Top,
-                IsPrimary = isPrimary
+                IsPrimary = isPrimary,
+                Diagnostics = $"GetPhysicalMonitorsFromHMONITOR failed (error {Marshal.GetLastWin32Error()})."
             });
             return;
         }
@@ -172,6 +174,7 @@ public sealed class MonitorService : IDisposable
     {
         if (device.Handle == IntPtr.Zero)
         {
+            device.Diagnostics = "No physical DDC handle exposed by Windows.";
             return;
         }
 
@@ -182,8 +185,11 @@ public sealed class MonitorService : IDisposable
             device.Maximum = (int)max;
             device.Percent = ToPercent(current, min, max);
             device.Supported = true;
+            device.Diagnostics = $"DDC/CI OK via GetMonitorBrightness (range {min}-{max}).";
             return;
         }
+
+        var brightnessError = Marshal.GetLastWin32Error();
 
         if (NativeMethods.GetVCPFeatureAndVCPFeatureReply(
                 device.Handle,
@@ -197,7 +203,12 @@ public sealed class MonitorService : IDisposable
             device.Maximum = (int)vcpMax;
             device.Percent = ToPercent(vcpCurrent, 0, vcpMax);
             device.Supported = true;
+            device.Diagnostics = $"DDC/CI OK via VCP 0x10 (max {vcpMax}).";
+            return;
         }
+
+        var vcpError = Marshal.GetLastWin32Error();
+        device.Diagnostics = $"DDC/CI unavailable (GetMonitorBrightness error {brightnessError}, VCP 0x10 error {vcpError}).";
     }
 
     private void AttachWmi(List<MonitorDevice> devices)
@@ -230,6 +241,11 @@ public sealed class MonitorService : IDisposable
         target.Maximum = 100;
         target.Percent = state.Percent;
         target.Supported = true;
+
+        var wmiNote = $"WMI OK ({state.InstanceName}).";
+        target.Diagnostics = string.IsNullOrWhiteSpace(target.Diagnostics)
+            ? wmiNote
+            : $"{target.Diagnostics} {wmiNote}";
     }
 
     private static string GetHardwareId(string deviceName)
@@ -303,6 +319,7 @@ public sealed class MonitorService : IDisposable
         }
     }
 }
+
 
 
 

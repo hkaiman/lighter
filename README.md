@@ -75,10 +75,12 @@ offers an optional "Start Lighter when Windows starts" task and registers `light
 
 ## Settings
 
-Open **Settings** in the app to edit presets (including which display a preset targets),
+Open **Settings** from the sidebar to edit presets (including which display a preset targets),
 record new hotkeys, add per-display schedules, adjust warmth or gamma dimming, choose
-start-minimized and URI registration, and check for updates. Settings are applied immediately
-and stored alongside the brightness levels.
+start-minimized and URI registration, and check for updates. The sidebar keeps Displays,
+settings categories, and Diagnostics on one page; settings are staged until you press **Save**,
+with **Discard** to revert. Settings are applied immediately after saving and stored alongside
+the brightness levels.
 
 ## Command line and URI
 

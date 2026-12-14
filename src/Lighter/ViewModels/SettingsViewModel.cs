@@ -24,6 +24,10 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private bool _gammaDimming;
     private double _warmth;
     private bool _startMinimized;
+    private bool _startWithWindows;
+    private bool _closeToTray;
+    private bool _minimizeToTray;
+    private bool _uriLinksRegistered;
     private string _validationMessage = string.Empty;
     private string _updateStatus = string.Empty;
     private bool _isChecking;
@@ -42,6 +46,10 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _gammaDimming = main.GammaDimming;
         _warmth = main.Warmth;
         _startMinimized = main.StartMinimized;
+        _startWithWindows = main.StartWithWindows;
+        _closeToTray = main.CloseToTray;
+        _minimizeToTray = main.MinimizeToTray;
+        _uriLinksRegistered = UriRegistration.IsRegistered;
 
         AddPresetCommand = new RelayCommand(() =>
         {
@@ -166,25 +174,62 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
-    public bool UriLinksRegistered
+    public bool StartWithWindows
     {
-        get => UriRegistration.IsRegistered;
+        get => _startWithWindows;
         set
         {
-            if (UriRegistration.IsRegistered == value)
+            if (_startWithWindows == value)
             {
                 return;
             }
 
-            if (value)
+            _startWithWindows = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool CloseToTray
+    {
+        get => _closeToTray;
+        set
+        {
+            if (_closeToTray == value)
             {
-                UriRegistration.Register();
-            }
-            else
-            {
-                UriRegistration.Unregister();
+                return;
             }
 
+            _closeToTray = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool MinimizeToTray
+    {
+        get => _minimizeToTray;
+        set
+        {
+            if (_minimizeToTray == value)
+            {
+                return;
+            }
+
+            _minimizeToTray = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool UriLinksRegistered
+    {
+        get => _uriLinksRegistered;
+        set
+        {
+            if (_uriLinksRegistered == value)
+            {
+                return;
+            }
+
+            _uriLinksRegistered = value;
             OnPropertyChanged();
         }
     }
@@ -396,6 +441,19 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             }
         }
 
+        _main.StartWithWindows = StartWithWindows;
+        _main.CloseToTray = CloseToTray;
+        _main.MinimizeToTray = MinimizeToTray;
+
+        if (UriLinksRegistered)
+        {
+            UriRegistration.Register();
+        }
+        else
+        {
+            UriRegistration.Unregister();
+        }
+
         _main.ApplySettings(
             Presets,
             _masterUp,
@@ -490,6 +548,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
+
 
 
 

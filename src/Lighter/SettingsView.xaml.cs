@@ -1,42 +1,29 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Interop;
 using Lighter.Models;
-using Lighter.Services;
 using Lighter.ViewModels;
 
 namespace Lighter;
 
-public partial class SettingsWindow : Window
+public partial class SettingsView : UserControl
 {
-    private readonly SettingsViewModel _viewModel;
     private HotkeyTarget? _capturing;
 
-    public SettingsWindow(MainViewModel main, bool focusUpdates = false)
+    public SettingsView()
     {
         InitializeComponent();
-        _viewModel = new SettingsViewModel(main);
-        DataContext = _viewModel;
-
-        Loaded += (_, _) =>
-        {
-            ApplyDarkTitleBar();
-            Focus();
-
-            if (focusUpdates)
-            {
-                UpdatesSection.BringIntoView();
-            }
-        };
         PreviewKeyDown += OnPreviewKeyDown;
     }
+
+    private SettingsViewModel? ViewModel => DataContext as SettingsViewModel;
 
     private void OnRecordHotkey(object sender, RoutedEventArgs e)
     {
         if (sender is Button button
             && button.Tag is string tag
-            && Enum.TryParse<HotkeyTarget>(tag, out var target))
+            && Enum.TryParse<HotkeyTarget>(tag, out var target)
+            && ViewModel is not null)
         {
             _capturing = target;
             HotkeyStatus.Text = $"Press the new shortcut for {Describe(target)}… (Esc to cancel)";
@@ -46,13 +33,8 @@ public partial class SettingsWindow : Window
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (_capturing is not { } target)
+        if (_capturing is not { } target || ViewModel is not { } viewModel)
         {
-            if (e.Key == Key.Escape)
-            {
-                DialogResult = false;
-            }
-
             return;
         }
 
@@ -78,7 +60,7 @@ public partial class SettingsWindow : Window
             return;
         }
 
-        if (!_viewModel.TryAssignHotkey(target, gesture, out var error))
+        if (!viewModel.TryAssignHotkey(target, gesture, out var error))
         {
             HotkeyStatus.Text = error;
             return;
@@ -88,22 +70,13 @@ public partial class SettingsWindow : Window
         HotkeyStatus.Text = $"Set to {gesture.Display}.";
     }
 
-    private void OnSave(object sender, RoutedEventArgs e)
-    {
-        if (_viewModel.TrySave(out var error))
-        {
-            DialogResult = true;
-        }
-        else
-        {
-            _viewModel.ValidationMessage = error;
-        }
-    }
-
-    private void OnCancel(object sender, RoutedEventArgs e) => DialogResult = false;
-
     private async void OnCheckUpdates(object sender, RoutedEventArgs e)
     {
+        if (ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
         var button = sender as Button;
         if (button is not null)
         {
@@ -112,7 +85,7 @@ public partial class SettingsWindow : Window
 
         try
         {
-            await _viewModel.CheckUpdatesAsync();
+            await viewModel.CheckUpdatesAsync();
         }
         finally
         {
@@ -125,13 +98,12 @@ public partial class SettingsWindow : Window
 
     private async void OnInstallUpdate(object sender, RoutedEventArgs e)
     {
-        if (!_viewModel.CanInstall)
+        if (ViewModel is not { } viewModel || !viewModel.CanInstall)
         {
             return;
         }
 
         var result = MessageBox.Show(
-            this,
             "Download and install the update? Lighter will close and restart.",
             "Install update",
             MessageBoxButton.YesNo,
@@ -142,10 +114,32 @@ public partial class SettingsWindow : Window
             return;
         }
 
-        await _viewModel.InstallUpdateAsync();
+        await viewModel.InstallUpdateAsync();
     }
 
-    private void OnOpenReleasePage(object sender, RoutedEventArgs e) => _viewModel.OpenReleasePage();
+    private void OnOpenReleasePage(object sender, RoutedEventArgs e) => ViewModel?.OpenReleasePage();
+
+    public void BringSectionIntoView(string section)
+    {
+        FrameworkElement? target = section switch
+        {
+            "Presets" => PresetsSection,
+            "Hotkeys" => HotkeysSection,
+            "Schedules" => SchedulesSection,
+            "Color" => ColorSection,
+            "Integration" => IntegrationSection,
+            "Updates" => UpdatesSection,
+            _ => null
+        };
+
+        target?.BringIntoView(new Rect(0, 0, 1, 1));
+    }
+
+    public void ResetState()
+    {
+        _capturing = null;
+        HotkeyStatus.Text = string.Empty;
+    }
 
     private static string Describe(HotkeyTarget target) => target switch
     {
@@ -153,25 +147,4 @@ public partial class SettingsWindow : Window
         HotkeyTarget.MasterDown => "master down",
         _ => "show/hide"
     };
-
-    private void ApplyDarkTitleBar()
-    {
-        var handle = new WindowInteropHelper(this).Handle;
-        if (handle == IntPtr.Zero)
-        {
-            return;
-        }
-
-        var enabled = 1;
-        if (NativeMethods.DwmSetWindowAttribute(handle, 20, ref enabled, sizeof(int)) != 0)
-        {
-            NativeMethods.DwmSetWindowAttribute(handle, 19, ref enabled, sizeof(int));
-        }
-
-        var caption = 0x00140F0B;
-        NativeMethods.DwmSetWindowAttribute(handle, 35, ref caption, sizeof(int));
-
-        var text = 0x00F8F4F2;
-        NativeMethods.DwmSetWindowAttribute(handle, 36, ref text, sizeof(int));
-    }
 }

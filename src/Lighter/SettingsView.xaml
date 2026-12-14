@@ -1,30 +1,16 @@
-﻿<Window x:Class="Lighter.SettingsWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Settings - Lighter"
-        Width="740"
-        Height="680"
-        MinWidth="600"
-        MinHeight="480"
-        WindowStartupLocation="CenterOwner"
-        Background="{StaticResource BackgroundBrush}"
-        Foreground="{StaticResource TextPrimaryBrush}"
-        FontFamily="Segoe UI"
-        Icon="Assets/app.ico"
-        UseLayoutRounding="True"
-        SnapsToDevicePixels="True">
-    <Grid Margin="20">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-
-        <ScrollViewer Grid.Row="0"
+﻿<UserControl x:Class="Lighter.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignWidth="740"
+             Focusable="True"><ScrollViewer
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
                       Padding="0,0,4,0">
             <StackPanel>
-                <Border Padding="16"
+                <Border x:Name="PresetsSection" Padding="16"
                         CornerRadius="12"
                         Background="{StaticResource SurfaceBrush}"
                         BorderBrush="{StaticResource StrokeBrush}"
@@ -54,7 +40,7 @@
                                     <Grid Margin="0,0,0,8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="78" />
+                                            <ColumnDefinition Width="92" />
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
@@ -100,7 +86,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border Padding="16"
+                <Border x:Name="HotkeysSection" Padding="16"
                         CornerRadius="12"
                         Background="{StaticResource SurfaceBrush}"
                         BorderBrush="{StaticResource StrokeBrush}"
@@ -213,7 +199,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border Padding="16"
+                <Border x:Name="SchedulesSection" Padding="16"
                         CornerRadius="12"
                         Background="{StaticResource SurfaceBrush}"
                         BorderBrush="{StaticResource StrokeBrush}"
@@ -244,7 +230,7 @@
                                 <ColumnDefinition Width="66" />
                                 <ColumnDefinition Width="20" />
                                 <ColumnDefinition Width="66" />
-                                <ColumnDefinition Width="70" />
+                                <ColumnDefinition Width="84" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
@@ -264,7 +250,7 @@
                                             <ColumnDefinition Width="66" />
                                             <ColumnDefinition Width="20" />
                                             <ColumnDefinition Width="66" />
-                                            <ColumnDefinition Width="70" />
+                                            <ColumnDefinition Width="84" />
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
@@ -333,7 +319,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border Padding="16"
+                <Border x:Name="ColorSection" Padding="16"
                         CornerRadius="12"
                         Background="{StaticResource SurfaceBrush}"
                         BorderBrush="{StaticResource StrokeBrush}"
@@ -377,7 +363,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border Padding="16"
+                <Border x:Name="IntegrationSection" Padding="16"
                         CornerRadius="12"
                         Background="{StaticResource SurfaceBrush}"
                         BorderBrush="{StaticResource StrokeBrush}"
@@ -387,7 +373,18 @@
                         <TextBlock Text="Integration"
                                    FontSize="14"
                                    FontWeight="SemiBold" />
-                        <CheckBox Content="Start minimized to the tray"
+                        <CheckBox Content="Start with Windows"
+                                  IsChecked="{Binding StartWithWindows}"
+                                  Style="{StaticResource LighterCheckBox}"
+                                  Margin="0,10,0,0" />
+                        <CheckBox Content="Close to tray"
+                                  IsChecked="{Binding CloseToTray}"
+                                  Style="{StaticResource LighterCheckBox}"
+                                  Margin="0,10,0,0" />
+                        <CheckBox Content="Minimize to tray"
+                                  IsChecked="{Binding MinimizeToTray}"
+                                  Style="{StaticResource LighterCheckBox}"
+                                  Margin="0,10,0,0" />                        <CheckBox Content="Start minimized to the tray"
                                   AutomationProperties.Name="Start minimized"
                                   IsChecked="{Binding StartMinimized}"
                                   Style="{StaticResource LighterCheckBox}"
@@ -442,26 +439,5 @@
                     </StackPanel>
                 </Border>
             </StackPanel>
-        </ScrollViewer>
-
-        <Grid Grid.Row="1" Margin="0,12,0,0">
-            <TextBlock Text="{Binding ValidationMessage}"
-                       FontSize="11.5"
-                       Foreground="#FF8A8A"
-                       VerticalAlignment="Center"
-                       TextTrimming="CharacterEllipsis"
-                       Margin="0,0,180,0" />
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="Cancel"
-                        Click="OnCancel"
-                        Style="{StaticResource GhostButton}"
-                        Margin="0,0,8,0" />
-                <Button Content="Save"
-                        Click="OnSave"
-                        Style="{StaticResource PrimaryButton}" />
-            </StackPanel>
-        </Grid>
-    </Grid>
-</Window>
-
+        </ScrollViewer></UserControl>
 

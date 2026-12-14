@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using Lighter.Models;
@@ -21,9 +22,12 @@ public partial class MainWindow : Window
     private const int HotkeyToggleWindow = 0x4C03;
 
     private readonly MainViewModel _viewModel;
+    private SettingsViewModel _settingsViewModel;
     private readonly TrayIconService _trayIcon;
     private readonly IpcServer _ipcServer;
     private QuickPanelWindow? _quickPanel;
+    private string _activeSection = "Displays";
+    private bool _navReady;
     private HwndSource? _source;
     private string? _startupCommand;
     private bool _exiting;
@@ -33,6 +37,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         _startupCommand = startupCommand;
         _viewModel = new MainViewModel();
+        _settingsViewModel = new SettingsViewModel(_viewModel);
         _trayIcon = new TrayIconService(
             this,
             RequestExit,
@@ -45,6 +50,10 @@ public partial class MainWindow : Window
         _viewModel.HotkeysChanged += OnHotkeysChanged;
         _viewModel.DisplaysLoaded += OnDisplaysLoaded;
         DataContext = _viewModel;
+        SettingsPane.DataContext = _settingsViewModel;
+        VersionText.Text = "v" + UpdateService.CurrentVersion.ToString(3);
+        _navReady = true;
+        DisplaysNav.IsChecked = true;
 
         SourceInitialized += OnSourceInitialized;
         Loaded += OnLoaded;
@@ -220,24 +229,92 @@ public partial class MainWindow : Window
 
     private void OnHotkeysChanged(object? sender, EventArgs e) => RegisterHotkeys();
 
-    private void OnSettingsClick(object sender, RoutedEventArgs e)
+    private void OnNavChecked(object sender, RoutedEventArgs e)
     {
-        var window = new SettingsWindow(_viewModel)
+        if (!_navReady || sender is not RadioButton { Tag: string section })
         {
-            Owner = this
-        };
+            return;
+        }
 
-        window.ShowDialog();
+        ShowSection(section);
     }
 
-    private void OnUpdateClick(object sender, RoutedEventArgs e)
+    private void ShowSection(string section)
     {
-        var window = new SettingsWindow(_viewModel, focusUpdates: true)
-        {
-            Owner = this
-        };
+        _activeSection = section;
+        var isDisplays = section == "Displays";
+        var isDiagnostics = section == "Diagnostics";
+        var isSettings = !isDisplays && !isDiagnostics;
 
-        window.ShowDialog();
+        DisplaysSection.Visibility = isDisplays ? Visibility.Visible : Visibility.Collapsed;
+        SettingsHost.Visibility = isSettings ? Visibility.Visible : Visibility.Collapsed;
+        DiagnosticsSection.Visibility = isDiagnostics ? Visibility.Visible : Visibility.Collapsed;
+
+        DisplaysActions.Visibility = isDisplays ? Visibility.Visible : Visibility.Collapsed;
+        SettingsActions.Visibility = isSettings ? Visibility.Visible : Visibility.Collapsed;
+        DiagnosticsActions.Visibility = isDiagnostics ? Visibility.Visible : Visibility.Collapsed;
+
+        SectionTitle.Text = section;
+        ValidationText.Text = string.Empty;
+
+        if (isSettings)
+        {
+            SettingsPane.ResetState();
+            Dispatcher.BeginInvoke(
+                new Action(() => SettingsPane.BringSectionIntoView(section)),
+                DispatcherPriority.Loaded);
+        }
+        else if (isDiagnostics)
+        {
+            RefreshDiagnostics();
+        }
+    }
+
+    private void OnQuickClick(object sender, RoutedEventArgs e) => ShowQuickControls();
+
+    private void OnSettingsSaveClick(object sender, RoutedEventArgs e)
+    {
+        if (_settingsViewModel.TrySave(out var error))
+        {
+            ValidationText.Text = string.Empty;
+            _viewModel.SetStatus("Settings saved.");
+        }
+        else
+        {
+            ValidationText.Text = error;
+        }
+    }
+
+    private void OnSettingsDiscardClick(object sender, RoutedEventArgs e)
+    {
+        _settingsViewModel = new SettingsViewModel(_viewModel);
+        SettingsPane.DataContext = _settingsViewModel;
+        SettingsPane.ResetState();
+        ValidationText.Text = string.Empty;
+        _viewModel.SetStatus("Settings changes discarded.");
+    }
+
+    private void OnDiagnosticsCopyClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Clipboard.SetDataObject(DiagnosticsBox.Text, copy: true);
+            _viewModel.SetStatus("Diagnostics copied.");
+        }
+        catch
+        {
+            // clipboard is best-effort
+        }
+    }
+
+    private void OnDiagnosticsRefreshClick(object sender, RoutedEventArgs e) => RefreshDiagnostics();
+
+    private void RefreshDiagnostics() => DiagnosticsBox.Text = _viewModel.BuildDiagnosticsReport();
+
+    private void OnUpdateNavigateClick(object sender, RoutedEventArgs e)
+    {
+        UpdatesNav.IsChecked = true;
+        ShowSection("Updates");
     }
 
     private void ApplyTrayDisplayLevel(MonitorViewModel monitor, int level)
@@ -367,16 +444,6 @@ public partial class MainWindow : Window
         _exiting = true;
     }
 
-    private void OnDiagnosticsClick(object sender, RoutedEventArgs e)
-    {
-        var window = new DiagnosticsWindow(_viewModel.BuildDiagnosticsReport())
-        {
-            Owner = this
-        };
-
-        window.ShowDialog();
-    }
-
     private void OnAdvancedClick(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { DataContext: MonitorViewModel monitor } && monitor.HasAdvancedControls)
@@ -411,5 +478,6 @@ public partial class MainWindow : Window
         NativeMethods.DwmSetWindowAttribute(handle, 36, ref text, sizeof(int));
     }
 }
+
 
 

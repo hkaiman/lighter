@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Windows;
+using System.Windows.Interop;
 using Lighter.Models;
 using Lighter.ViewModels;
 using Forms = System.Windows.Forms;
@@ -73,7 +74,13 @@ public sealed class TrayIconService : IDisposable
             Visible = true,
             ContextMenuStrip = _menu
         };
-        _icon.DoubleClick += (_, _) => ShowWindow();
+        _icon.MouseClick += (_, e) =>
+        {
+            if (e.Button == Forms.MouseButtons.Left)
+            {
+                ShowWindow();
+            }
+        };
     }
 
     private void OnPresetsChanged(object? sender, NotifyCollectionChangedEventArgs e) => RebuildPresetMenu();
@@ -141,6 +148,14 @@ public sealed class TrayIconService : IDisposable
         }
 
         _window.Activate();
+
+        var handle = new WindowInteropHelper(_window).Handle;
+        if (handle != IntPtr.Zero)
+        {
+            NativeMethods.ShowWindow(handle, 9);
+            NativeMethods.SetForegroundWindow(handle);
+        }
+
         _window.Focus();
     }
 
@@ -205,5 +220,6 @@ public sealed class TrayIconService : IDisposable
         _menu.Dispose();
     }
 }
+
 
 

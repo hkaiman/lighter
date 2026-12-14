@@ -29,6 +29,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _minimizeToTray;
     private bool _closeToTray;
     private bool _startWithWindows;
+    private bool _startMinimized;
     private bool _applyingSchedule;
     private bool _updateAvailable;
     private readonly Dictionary<BrightnessSchedule, ActiveScheduleState> _activeSchedules = new();
@@ -50,6 +51,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _minimizeToTray = _settings.MinimizeToTray;
         _closeToTray = _settings.CloseToTray;
         _startWithWindows = StartupService.IsEnabled;
+        _startMinimized = _settings.StartMinimized;
 
         _hotkeyMasterUp = HotkeyGesture.Parse(_settings.HotkeyMasterUp);
         if (_hotkeyMasterUp.IsEmpty)
@@ -145,6 +147,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public event EventHandler? HotkeysChanged;
 
+    public event EventHandler? DisplaysLoaded;
+
     public bool HasDisplays => Monitors.Count > 0;
 
     public bool IsBusy
@@ -230,6 +234,41 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 _startWithWindows = actual;
                 OnPropertyChanged();
             }
+        }
+    }
+
+    public bool StartMinimized
+    {
+        get => _startMinimized;
+        set
+        {
+            if (_startMinimized == value)
+            {
+                return;
+            }
+
+            _startMinimized = value;
+            _settings.StartMinimized = value;
+            OnPropertyChanged();
+            ScheduleSave();
+        }
+    }
+
+    public bool UriLinksRegistered
+    {
+        get => UriRegistration.IsRegistered;
+        set
+        {
+            if (value)
+            {
+                UriRegistration.Register();
+            }
+            else
+            {
+                UriRegistration.Unregister();
+            }
+
+            OnPropertyChanged();
         }
     }
 
@@ -324,6 +363,34 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    public void SetAllBrightness(int percent) => GlobalPercent = Math.Clamp(percent, 0, 100);
+
+    public bool SetDisplayBrightness(int number, int percent)
+    {
+        var monitor = Monitors.FirstOrDefault(m => m.Number == number);
+        if (monitor is null)
+        {
+            return false;
+        }
+
+        monitor.Percent = Math.Clamp(percent, 0, 100);
+        return true;
+    }
+
+    public bool ApplyPresetByName(string name)
+    {
+        var preset = Presets.FirstOrDefault(p =>
+            string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
+
+        if (preset is null)
+        {
+            return false;
+        }
+
+        ApplyPreset(preset);
+        return true;
+    }
+
     public bool SetContrast(MonitorViewModel monitor, int percent)
     {
         try
@@ -388,7 +455,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         HotkeyGesture toggleWindow,
         IReadOnlyList<BrightnessSchedule> schedules,
         bool gammaDimming,
-        int warmth)
+        int warmth,
+        bool startMinimized)
     {
         var source = presets.Count > 0 ? presets : BrightnessPreset.CreateDefaults();
         var previousGamma = _settings.GammaDimming;
@@ -414,6 +482,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         _settings.GammaDimming = gammaDimming;
         _settings.Warmth = Math.Clamp(warmth, 0, 100);
+        _settings.StartMinimized = startMinimized;
+        _startMinimized = startMinimized;
+        OnPropertyChanged(nameof(StartMinimized));
 
         SaveNow();
 
@@ -723,6 +794,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
             EvaluateSchedules();
             ApplyGammaForAll();
+            DisplaysLoaded?.Invoke(this, EventArgs.Empty);
         }
         catch (Exception ex)
         {
@@ -919,6 +991,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
+
 
 
 

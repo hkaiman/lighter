@@ -23,6 +23,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private HotkeyGesture _toggleWindow;
     private bool _gammaDimming;
     private double _warmth;
+    private bool _startMinimized;
     private string _validationMessage = string.Empty;
     private string _updateStatus = string.Empty;
     private bool _isChecking;
@@ -40,6 +41,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Schedules = new ObservableCollection<BrightnessSchedule>(main.Schedules.Select(s => s.Clone()));
         _gammaDimming = main.GammaDimming;
         _warmth = main.Warmth;
+        _startMinimized = main.StartMinimized;
 
         AddPresetCommand = new RelayCommand(() =>
         {
@@ -148,6 +150,44 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     public RelayCommand<BrightnessPreset> CyclePresetTargetCommand { get; }
 
     public ObservableCollection<BrightnessSchedule> Schedules { get; }
+
+    public bool StartMinimized
+    {
+        get => _startMinimized;
+        set
+        {
+            if (_startMinimized == value)
+            {
+                return;
+            }
+
+            _startMinimized = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool UriLinksRegistered
+    {
+        get => UriRegistration.IsRegistered;
+        set
+        {
+            if (UriRegistration.IsRegistered == value)
+            {
+                return;
+            }
+
+            if (value)
+            {
+                UriRegistration.Register();
+            }
+            else
+            {
+                UriRegistration.Unregister();
+            }
+
+            OnPropertyChanged();
+        }
+    }
 
     public RelayCommand AddScheduleCommand { get; }
 
@@ -363,7 +403,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             _toggleWindow,
             Schedules,
             GammaDimming,
-            (int)Math.Round(Warmth));
+            (int)Math.Round(Warmth),
+            StartMinimized);
 
         return true;
     }
@@ -449,6 +490,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
+
 
 
 

@@ -26,6 +26,9 @@ brighten everything at once.
 - **Configurable global hotkeys** for master up/down and show/hide.
 - **Start with Windows**, and optional **close/minimize to tray**.
 - **Single instance** — launching again brings the existing window forward.
+- **Command line and `lighter://` automation** for scripts and Stream Deck.
+- **Quick controls panel** and a per-display tray menu with preset levels.
+- **Start minimized** to the tray, with a matching installer option.
 - **Advanced DDC/CI controls** on supported monitors: contrast, color preset, and input source.
 - **Per-display schedules** — multiple time windows, each targeting all displays or a single display.
 - **Diagnostics** report with per-display backend and DDC/CI error details.
@@ -67,13 +70,41 @@ The output is written to `dist\Lighter.exe`.
 
 Download the installer or the portable `Lighter.exe` from
 [GitHub Releases](https://github.com/hkaiman/lighter/releases). The installer is per-user and
-does not require administrator rights; it installs to `%LOCALAPPDATA%\Programs\Lighter`.
+does not require administrator rights; it installs to `%LOCALAPPDATA%\Programs\Lighter`. It
+offers an optional "Start Lighter when Windows starts" task and registers `lighter://` links.
 
 ## Settings
 
 Open **Settings** in the app to edit presets (including which display a preset targets),
-record new hotkeys, add per-display schedules, adjust warmth or gamma dimming, and check for
-updates. Settings are applied immediately and stored alongside the brightness levels.
+record new hotkeys, add per-display schedules, adjust warmth or gamma dimming, choose
+start-minimized and URI registration, and check for updates. Settings are applied immediately
+and stored alongside the brightness levels.
+
+## Command line and URI
+
+Lighter accepts commands directly or through the `lighter://` protocol. If Lighter is already
+running, the command is forwarded over a local named pipe; if not, Lighter starts and applies
+it once displays are loaded.
+
+```powershell
+Lighter.exe --set all 40          # all displays to 40%
+Lighter.exe --set 2 35            # display 2 to 35%
+Lighter.exe --preset Night        # apply a preset
+Lighter.exe --show                # reveal the main window
+Lighter.exe --quick               # open the quick controls panel
+```
+
+```text
+lighter://set?display=2&value=40
+lighter://set?value=70
+lighter://preset?name=Night
+lighter://show
+lighter://quick
+```
+
+The installer registers the protocol automatically. For a portable copy, run
+`Lighter.exe --register-uri` once (or use Settings → Integration), and
+`Lighter.exe --unregister-uri` to remove it.
 
 ## Updates
 

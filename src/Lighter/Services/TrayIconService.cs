@@ -2,6 +2,7 @@
 using System.Collections.Specialized;
 using System.Windows;
 using Lighter.Models;
+using Lighter.ViewModels;
 using Forms = System.Windows.Forms;
 using Drawing = System.Drawing;
 
@@ -13,9 +14,13 @@ public sealed class TrayIconService : IDisposable
     private readonly Forms.NotifyIcon _icon;
     private readonly Forms.ContextMenuStrip _menu;
     private readonly Forms.ToolStripMenuItem _presetMenu;
+    private readonly Forms.ToolStripMenuItem _displaysMenu;
     private readonly ObservableCollection<BrightnessPreset> _presets;
+    private readonly ObservableCollection<MonitorViewModel> _monitors;
     private readonly Action _exit;
     private readonly Action<BrightnessPreset> _applyPreset;
+    private readonly Action<MonitorViewModel, int> _applyDisplayLevel;
+    private readonly Action _showQuickControls;
     private bool _balloonShown;
     private bool _disposed;
 
@@ -23,26 +28,41 @@ public sealed class TrayIconService : IDisposable
         Window window,
         Action exit,
         ObservableCollection<BrightnessPreset> presets,
-        Action<BrightnessPreset> applyPreset)
+        Action<BrightnessPreset> applyPreset,
+        ObservableCollection<MonitorViewModel> monitors,
+        Action<MonitorViewModel, int> applyDisplayLevel,
+        Action showQuickControls)
     {
         _window = window;
         _exit = exit;
         _presets = presets;
         _applyPreset = applyPreset;
+        _monitors = monitors;
+        _applyDisplayLevel = applyDisplayLevel;
+        _showQuickControls = showQuickControls;
         _presets.CollectionChanged += OnPresetsChanged;
+        _monitors.CollectionChanged += OnMonitorsChanged;
 
         var showItem = new Forms.ToolStripMenuItem("Show Lighter");
         showItem.Click += (_, _) => ShowWindow();
 
+        var quickItem = new Forms.ToolStripMenuItem("Quick controls");
+        quickItem.Click += (_, _) => _showQuickControls();
+
         _presetMenu = new Forms.ToolStripMenuItem("Presets");
         RebuildPresetMenu();
+
+        _displaysMenu = new Forms.ToolStripMenuItem("Displays");
+        RebuildDisplaysMenu();
 
         var exitItem = new Forms.ToolStripMenuItem("Exit");
         exitItem.Click += (_, _) => _exit();
 
         _menu = new Forms.ContextMenuStrip();
         _menu.Items.Add(showItem);
+        _menu.Items.Add(quickItem);
         _menu.Items.Add(_presetMenu);
+        _menu.Items.Add(_displaysMenu);
         _menu.Items.Add(new Forms.ToolStripSeparator());
         _menu.Items.Add(exitItem);
 
@@ -57,6 +77,32 @@ public sealed class TrayIconService : IDisposable
     }
 
     private void OnPresetsChanged(object? sender, NotifyCollectionChangedEventArgs e) => RebuildPresetMenu();
+
+    private void OnMonitorsChanged(object? sender, NotifyCollectionChangedEventArgs e) => RebuildDisplaysMenu();
+
+    private void RebuildDisplaysMenu()
+    {
+        _displaysMenu.DropDownItems.Clear();
+
+        foreach (var monitor in _monitors)
+        {
+            var displayItem = new Forms.ToolStripMenuItem(monitor.Title);
+            foreach (var level in new[] { 100, 75, 50, 25 })
+            {
+                var captured = monitor;
+                var item = new Forms.ToolStripMenuItem($"{level}%");
+                item.Click += (_, _) => _applyDisplayLevel(captured, level);
+                displayItem.DropDownItems.Add(item);
+            }
+
+            _displaysMenu.DropDownItems.Add(displayItem);
+        }
+
+        if (_displaysMenu.DropDownItems.Count == 0)
+        {
+            _displaysMenu.DropDownItems.Add(new Forms.ToolStripMenuItem("(no displays)") { Enabled = false });
+        }
+    }
 
     private void RebuildPresetMenu()
     {
@@ -153,9 +199,11 @@ public sealed class TrayIconService : IDisposable
 
         _disposed = true;
         _presets.CollectionChanged -= OnPresetsChanged;
+        _monitors.CollectionChanged -= OnMonitorsChanged;
         _icon.Visible = false;
         _icon.Dispose();
         _menu.Dispose();
     }
 }
+
 

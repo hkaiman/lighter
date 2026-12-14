@@ -1,6 +1,6 @@
 ﻿#define MyAppName "Lighter"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.7.0"
+  #define MyAppVersion "1.8.0"
 #endif
 #define MyAppPublisher "hkaiman"
 #define MyAppUrl "https://github.com/hkaiman/lighter"
@@ -33,9 +33,17 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"; Flags: unchecked
+Name: "startup"; Description: "Start Lighter when Windows starts"; Flags: unchecked
 
 [Files]
 Source: "..\dist\Lighter.exe"; DestDir: "{app}"; Flags: ignoreversion
+
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\lighter"; ValueType: string; ValueName: ""; ValueData: "URL:Lighter Protocol"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\lighter"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\lighter\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\Lighter.exe"",0"
+Root: HKCU; Subkey: "Software\Classes\lighter\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Lighter.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Lighter"; ValueData: """{app}\Lighter.exe"""; Flags: uninsdeletevalue; Tasks: startup
 
 [Icons]
 Name: "{group}\Lighter"; Filename: "{app}\{#MyAppExeName}"
@@ -44,6 +52,8 @@ Name: "{autodesktop}\Lighter"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktop
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch Lighter"; Flags: nowait postinstall skipifsilent
+
+
 
 
 

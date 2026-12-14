@@ -11,12 +11,32 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        var command = CommandParser.Parse(e.Args);
+
+        if (string.Equals(command, "register-uri", StringComparison.Ordinal))
+        {
+            UriRegistration.Register();
+            Shutdown();
+            return;
+        }
+
+        if (string.Equals(command, "unregister-uri", StringComparison.Ordinal))
+        {
+            UriRegistration.Unregister();
+            Shutdown();
+            return;
+        }
+
         _mutex = new Mutex(initiallyOwned: true, name: @"Local\Lighter.SingleInstance", createdNew: out var createdNew);
         _ownsMutex = createdNew;
 
         if (!createdNew)
         {
-            SingleInstanceActivator.Activate();
+            if (!IpcClient.TrySend(command ?? "show", 3000, out _))
+            {
+                SingleInstanceActivator.Activate();
+            }
+
             Shutdown();
             return;
         }
@@ -27,7 +47,7 @@ public partial class App : Application
 
         base.OnStartup(e);
 
-        var window = new MainWindow();
+        var window = new MainWindow(command);
         MainWindow = window;
         window.Show();
     }
@@ -60,3 +80,4 @@ public partial class App : Application
         base.OnExit(e);
     }
 }
+

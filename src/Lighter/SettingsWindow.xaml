@@ -377,6 +377,34 @@
                     </StackPanel>
                 </Border>
 
+                <Border Padding="16"
+                        CornerRadius="12"
+                        Background="{StaticResource SurfaceBrush}"
+                        BorderBrush="{StaticResource StrokeBrush}"
+                        BorderThickness="1"
+                        Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="Integration"
+                                   FontSize="14"
+                                   FontWeight="SemiBold" />
+                        <CheckBox Content="Start minimized to the tray"
+                                  AutomationProperties.Name="Start minimized"
+                                  IsChecked="{Binding StartMinimized}"
+                                  Style="{StaticResource LighterCheckBox}"
+                                  Margin="0,10,0,0" />
+                        <CheckBox Content="Register lighter:// links"
+                                  AutomationProperties.Name="Register URI links"
+                                  IsChecked="{Binding UriLinksRegistered}"
+                                  Style="{StaticResource LighterCheckBox}"
+                                  Margin="0,10,0,0" />
+                        <TextBlock Text="URI links let scripts open lighter://set?display=2&amp;value=40, lighter://preset?name=Night, or lighter://show."
+                                   FontSize="10.5"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Margin="0,8,0,0"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
                 <Border x:Name="UpdatesSection"
                         Padding="16"
                         CornerRadius="12"

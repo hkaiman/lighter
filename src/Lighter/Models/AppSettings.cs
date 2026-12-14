@@ -7,6 +7,7 @@ public sealed class AppSettings
     public List<BrightnessSchedule> Schedules { get; set; } = new();
     public bool MinimizeToTray { get; set; }
     public bool CloseToTray { get; set; } = true;
+    public bool StartMinimized { get; set; }
     public string HotkeyMasterUp { get; set; } = "Ctrl+Alt+Up";
     public string HotkeyMasterDown { get; set; } = "Ctrl+Alt+Down";
     public string HotkeyToggleWindow { get; set; } = "Ctrl+Alt+L";
@@ -17,5 +18,6 @@ public sealed class AppSettings
     public bool GammaDimming { get; set; }
     public int Warmth { get; set; }
 }
+
 
 

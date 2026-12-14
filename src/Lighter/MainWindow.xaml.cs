@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Threading;
 using Lighter.Models;
 using Lighter.Services;
 using Lighter.ViewModels;
@@ -21,15 +22,28 @@ public partial class MainWindow : Window
 
     private readonly MainViewModel _viewModel;
     private readonly TrayIconService _trayIcon;
+    private readonly IpcServer _ipcServer;
+    private QuickPanelWindow? _quickPanel;
     private HwndSource? _source;
+    private string? _startupCommand;
     private bool _exiting;
 
-    public MainWindow()
+    public MainWindow(string? startupCommand = null)
     {
         InitializeComponent();
+        _startupCommand = startupCommand;
         _viewModel = new MainViewModel();
-        _trayIcon = new TrayIconService(this, RequestExit, _viewModel.Presets, _viewModel.ApplyPreset);
+        _trayIcon = new TrayIconService(
+            this,
+            RequestExit,
+            _viewModel.Presets,
+            _viewModel.ApplyPreset,
+            _viewModel.Monitors,
+            ApplyTrayDisplayLevel,
+            ShowQuickControls);
+        _ipcServer = new IpcServer(HandleIpcCommand);
         _viewModel.HotkeysChanged += OnHotkeysChanged;
+        _viewModel.DisplaysLoaded += OnDisplaysLoaded;
         DataContext = _viewModel;
 
         SourceInitialized += OnSourceInitialized;
@@ -55,6 +69,27 @@ public partial class MainWindow : Window
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         _viewModel.RefreshCommand.Execute(null);
+
+        if (_viewModel.StartMinimized && !string.Equals(_startupCommand, "show", StringComparison.OrdinalIgnoreCase))
+        {
+            Dispatcher.BeginInvoke(new Action(() => HideToTray(notify: false)), DispatcherPriority.ApplicationIdle);
+        }
+    }
+
+    private void OnDisplaysLoaded(object? sender, EventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_startupCommand))
+        {
+            return;
+        }
+
+        var command = _startupCommand;
+        _startupCommand = null;
+        var result = ExecuteCommand(command);
+        if (result.StartsWith("ERR", StringComparison.Ordinal))
+        {
+            _viewModel.SetStatus(result);
+        }
     }
 
     private void OnClosing(object? sender, CancelEventArgs e)
@@ -80,6 +115,9 @@ public partial class MainWindow : Window
     {
         UnregisterHotkeys();
         _viewModel.HotkeysChanged -= OnHotkeysChanged;
+        _viewModel.DisplaysLoaded -= OnDisplaysLoaded;
+        _ipcServer.Dispose();
+        _quickPanel?.Close();
         _source?.RemoveHook(WndProc);
         _trayIcon.Dispose();
         _viewModel.Dispose();
@@ -202,6 +240,86 @@ public partial class MainWindow : Window
         window.ShowDialog();
     }
 
+    private void ApplyTrayDisplayLevel(MonitorViewModel monitor, int level)
+        => _viewModel.SetDisplayBrightness(monitor.Number, level);
+
+    private void ShowQuickControls()
+    {
+        if (_quickPanel is null)
+        {
+            _quickPanel = new QuickPanelWindow(_viewModel);
+            _quickPanel.Closed += (_, _) => _quickPanel = null;
+        }
+
+        if (!_quickPanel.IsVisible)
+        {
+            _quickPanel.Show();
+        }
+
+        _quickPanel.Activate();
+    }
+
+    private string HandleIpcCommand(string command)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            return Dispatcher.Invoke(() => ExecuteCommand(command));
+        }
+
+        return ExecuteCommand(command);
+    }
+
+    private string ExecuteCommand(string command)
+    {
+        if (command.Equals("show", StringComparison.OrdinalIgnoreCase))
+        {
+            ShowFromTray();
+            return "OK";
+        }
+
+        if (command.Equals("quick", StringComparison.OrdinalIgnoreCase))
+        {
+            ShowQuickControls();
+            return "OK";
+        }
+
+        if (command.StartsWith("set-all:", StringComparison.OrdinalIgnoreCase))
+        {
+            if (int.TryParse(command.AsSpan("set-all:".Length), out var allPercent))
+            {
+                _viewModel.SetAllBrightness(allPercent);
+                return "OK";
+            }
+
+            return "ERR invalid percent";
+        }
+
+        if (command.StartsWith("set-display:", StringComparison.OrdinalIgnoreCase))
+        {
+            var parts = command.Substring("set-display:".Length).Split(':');
+            if (parts.Length == 2
+                && int.TryParse(parts[0], out var number)
+                && int.TryParse(parts[1], out var percent))
+            {
+                return _viewModel.SetDisplayBrightness(number, percent)
+                    ? "OK"
+                    : $"ERR display {number} not found";
+            }
+
+            return "ERR invalid display command";
+        }
+
+        if (command.StartsWith("preset:", StringComparison.OrdinalIgnoreCase))
+        {
+            var name = command.Substring("preset:".Length).Trim();
+            return _viewModel.ApplyPresetByName(name)
+                ? "OK"
+                : $"ERR preset \"{name}\" not found";
+        }
+
+        return "ERR unknown command";
+    }
+
     private void ToggleWindow()
     {
         if (IsVisible)
@@ -214,11 +332,15 @@ public partial class MainWindow : Window
         }
     }
 
-    private void HideToTray()
+    private void HideToTray(bool notify = true)
     {
         WindowState = WindowState.Normal;
         Hide();
-        _trayIcon.NotifyMinimized();
+
+        if (notify)
+        {
+            _trayIcon.NotifyMinimized();
+        }
     }
 
     private void ShowFromTray()
@@ -289,4 +411,5 @@ public partial class MainWindow : Window
         NativeMethods.DwmSetWindowAttribute(handle, 36, ref text, sizeof(int));
     }
 }
+
 

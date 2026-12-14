@@ -12,8 +12,8 @@ public sealed class MonitorDevice
     public string DeviceName { get; init; } = string.Empty;
     public string Description { get; init; } = string.Empty;
     public string HardwareId { get; init; } = string.Empty;
-    public string Width { get; init; } = string.Empty;
-    public string Height { get; init; } = string.Empty;
+    public int Width { get; init; }
+    public int Height { get; init; }
     public int Left { get; init; }
     public int Top { get; init; }
     public bool IsPrimary { get; init; }

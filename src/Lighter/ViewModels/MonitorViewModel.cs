@@ -33,6 +33,7 @@ public sealed class MonitorViewModel : INotifyPropertyChanged
     public int Number => Device.Number;
     public bool IsSupported => Device.Supported;
     public bool IsPrimary => Device.IsPrimary;
+    public bool UsesSoftwareDim => !Device.Supported;
 
     public string Title => $"Display {Number}";
 
@@ -51,7 +52,7 @@ public sealed class MonitorViewModel : INotifyPropertyChanged
         }
     }
 
-    public string UnsupportedNote => "Brightness control is not available for this display.";
+    public string UnsupportedNote => "Software dimming — this display has no hardware brightness control.";
 
     public double Percent
     {
@@ -69,7 +70,7 @@ public sealed class MonitorViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(PercentLabel));
             OnPropertyChanged(nameof(IconOpacity));
 
-            if (_ready && IsSupported)
+            if (_ready)
             {
                 _debounce.Stop();
                 _debounce.Start();
@@ -77,9 +78,9 @@ public sealed class MonitorViewModel : INotifyPropertyChanged
         }
     }
 
-    public string PercentLabel => IsSupported ? $"{Math.Round(Percent):0}%" : "—";
+    public string PercentLabel => $"{Math.Round(Percent):0}%";
 
-    public double IconOpacity => IsSupported ? 0.12 + (Percent / 100.0) * 0.88 : 0.06;
+    public double IconOpacity => 0.12 + (Percent / 100.0) * 0.88;
 
     private void OnDebounceTick(object? sender, EventArgs e)
     {
@@ -95,6 +96,8 @@ public sealed class MonitorViewModel : INotifyPropertyChanged
             }
         });
     }
+
+    public void Stop() => _debounce.Stop();
 
     public event PropertyChangedEventHandler? PropertyChanged;
 

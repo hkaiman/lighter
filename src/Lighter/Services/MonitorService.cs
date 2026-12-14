@@ -38,6 +38,11 @@ public sealed class MonitorService : IDisposable
 
             AttachWmi(ordered);
 
+            foreach (var device in ordered.Where(d => !d.Supported))
+            {
+                device.Percent = 100;
+            }
+
             _devices.Clear();
             _devices.AddRange(ordered);
             return ordered.ToList();
@@ -118,8 +123,8 @@ public sealed class MonitorService : IDisposable
             {
                 DeviceName = info.Device,
                 HardwareId = hardwareId,
-                Width = width.ToString(),
-                Height = height.ToString(),
+                Width = width,
+                Height = height,
                 Left = info.Monitor.Left,
                 Top = info.Monitor.Top,
                 IsPrimary = isPrimary
@@ -134,8 +139,8 @@ public sealed class MonitorService : IDisposable
             {
                 DeviceName = info.Device,
                 HardwareId = hardwareId,
-                Width = width.ToString(),
-                Height = height.ToString(),
+                Width = width,
+                Height = height,
                 Left = info.Monitor.Left,
                 Top = info.Monitor.Top,
                 IsPrimary = isPrimary
@@ -151,8 +156,8 @@ public sealed class MonitorService : IDisposable
                 DeviceName = info.Device,
                 Description = monitorHandle.Description?.Trim() ?? string.Empty,
                 HardwareId = hardwareId,
-                Width = width.ToString(),
-                Height = height.ToString(),
+                Width = width,
+                Height = height,
                 Left = info.Monitor.Left,
                 Top = info.Monitor.Top,
                 IsPrimary = isPrimary
@@ -298,5 +303,6 @@ public sealed class MonitorService : IDisposable
         }
     }
 }
+
 
 

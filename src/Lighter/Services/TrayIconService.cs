@@ -49,8 +49,6 @@ public sealed class TrayIconService : IDisposable
         }
 
         _window.Activate();
-        _window.Topmost = true;
-        _window.Topmost = false;
         _window.Focus();
     }
 

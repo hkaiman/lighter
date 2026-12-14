@@ -11,9 +11,11 @@ namespace Lighter.ViewModels;
 public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 {
     private readonly MonitorService _service = new();
+    private readonly SoftwareDimService _softwareDim = new();
     private readonly DispatcherTimer _displayChangeDebounce;
     private bool _busy;
     private bool _loading = true;
+    private bool _isOverlayActive;
     private double _globalPercent = 70;
     private string _status = "Ready.";
 
@@ -34,7 +36,20 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public bool HasDisplays => Monitors.Count > 0;
 
-    public bool HasSupported => Monitors.Any(m => m.IsSupported);
+    public bool IsOverlayActive
+    {
+        get => _isOverlayActive;
+        private set
+        {
+            if (_isOverlayActive == value)
+            {
+                return;
+            }
+
+            _isOverlayActive = value;
+            OnPropertyChanged();
+        }
+    }
 
     public bool IsBusy
     {
@@ -66,12 +81,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             OnPropertyChanged();
             OnPropertyChanged(nameof(GlobalPercentLabel));
 
-            if (_loading || !HasSupported)
+            if (_loading || Monitors.Count == 0)
             {
                 return;
             }
 
-            foreach (var monitor in Monitors.Where(m => m.IsSupported))
+            foreach (var monitor in Monitors)
             {
                 monitor.Percent = clamped;
             }
@@ -116,34 +131,45 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             var devices = await Task.Run(_service.Refresh);
 
-            var wasLoading = _loading;
             _loading = true;
             try
             {
+                foreach (var existing in Monitors)
+                {
+                    existing.Stop();
+                }
+
+                _softwareDim.Reset();
+                IsOverlayActive = false;
+
                 Monitors.Clear();
                 foreach (var device in devices)
                 {
                     Monitors.Add(new MonitorViewModel(device, ApplyBrightness, ReportFailure));
                 }
 
-                var supported = devices.Where(d => d.Supported).ToList();
-                if (supported.Count > 0)
+                if (devices.Count > 0)
                 {
-                    _globalPercent = Math.Round(supported.Average(d => d.Percent));
+                    _globalPercent = Math.Round(devices.Average(d => d.Percent));
                     OnPropertyChanged(nameof(GlobalPercent));
                     OnPropertyChanged(nameof(GlobalPercentLabel));
                 }
 
                 OnPropertyChanged(nameof(HasDisplays));
-                OnPropertyChanged(nameof(HasSupported));
+
+                var hardware = devices.Count(d => d.Supported);
+                var software = devices.Count - hardware;
+                var noun = devices.Count == 1 ? "display" : "displays";
 
                 Status = devices.Count == 0
                     ? "No displays were detected."
-                    : $"{devices.Count} display{(devices.Count == 1 ? "" : "s")} detected · {supported.Count} controllable";
+                    : software == 0
+                        ? $"{devices.Count} {noun} detected · {hardware} controllable"
+                        : $"{devices.Count} {noun} detected · {hardware} hardware · {software} software dim";
             }
             finally
             {
-                _loading = wasLoading;
+                _loading = false;
             }
         }
         catch (Exception ex)
@@ -159,6 +185,29 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private bool ApplyBrightness(MonitorViewModel monitor, int percent)
     {
+        if (!monitor.Device.Supported)
+        {
+            var dispatcher = Application.Current?.Dispatcher;
+
+            void Apply()
+            {
+                _softwareDim.SetDim(monitor.Device, percent);
+                monitor.Device.Percent = percent;
+                UpdateOverlayState();
+            }
+
+            if (dispatcher is null || dispatcher.CheckAccess())
+            {
+                Apply();
+            }
+            else
+            {
+                dispatcher.BeginInvoke(Apply);
+            }
+
+            return true;
+        }
+
         try
         {
             return _service.SetBrightness(monitor.Device, percent);
@@ -167,6 +216,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             return false;
         }
+    }
+
+    private void UpdateOverlayState()
+    {
+        IsOverlayActive = Monitors.Any(m => m.UsesSoftwareDim && m.Percent < 99.5);
     }
 
     private void ReportFailure(MonitorViewModel monitor)
@@ -187,6 +241,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public void Dispose()
     {
         _displayChangeDebounce.Stop();
+        _softwareDim.Dispose();
         _service.Dispose();
     }
 

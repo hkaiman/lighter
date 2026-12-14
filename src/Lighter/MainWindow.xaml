@@ -11,6 +11,7 @@
         MinHeight="460"
         WindowStartupLocation="CenterScreen"
         Icon="Assets/app.ico"
+        Topmost="{Binding IsOverlayActive}"
         Background="{StaticResource BackgroundBrush}"
         Foreground="{StaticResource TextPrimaryBrush}"
         FontFamily="Segoe UI"
@@ -71,8 +72,9 @@
                         Style="{StaticResource LighterSlider}"
                         Minimum="0"
                         Maximum="100"
+                        AutomationProperties.Name="All displays brightness"
                         Value="{Binding GlobalPercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                        IsEnabled="{Binding HasSupported}" />
+                        IsEnabled="{Binding HasDisplays}" />
             </Grid>
         </Border>
 
@@ -147,6 +149,17 @@
                                                                FontWeight="SemiBold"
                                                                Foreground="{StaticResource AccentBrush}" />
                                                 </Border>
+                                                <Border Background="#15202B"
+                                                        CornerRadius="4"
+                                                        Padding="6,2"
+                                                        Margin="8,0,0,0"
+                                                        VerticalAlignment="Center"
+                                                        Visibility="{Binding UsesSoftwareDim, Converter={StaticResource BoolToVis}}">
+                                                    <TextBlock Text="SOFTWARE DIM"
+                                                               FontSize="9"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="#8FB7FF" />
+                                                </Border>
                                             </StackPanel>
                                             <TextBlock Text="{Binding Subtitle}"
                                                        FontSize="11.5"
@@ -159,19 +172,9 @@
                                                    Text="{Binding PercentLabel}"
                                                    FontSize="20"
                                                    FontWeight="SemiBold"
+                                                   Foreground="{StaticResource AccentBrush}"
                                                    VerticalAlignment="Center"
-                                                   Margin="12,0,0,0">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsSupported}" Value="False">
-                                                            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
+                                                   Margin="12,0,0,0" />
                                     </Grid>
 
                                     <Slider Grid.Row="1"
@@ -179,8 +182,8 @@
                                             Style="{StaticResource LighterSlider}"
                                             Minimum="0"
                                             Maximum="100"
-                                            Value="{Binding Percent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                            Visibility="{Binding IsSupported, Converter={StaticResource BoolToVis}}" />
+                                            AutomationProperties.Name="{Binding Title, StringFormat={}{0} brightness}"
+                                            Value="{Binding Percent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
                                     <TextBlock Grid.Row="2"
                                                Text="{Binding UnsupportedNote}"
@@ -188,7 +191,7 @@
                                                Foreground="{StaticResource TextSecondaryBrush}"
                                                Margin="0,14,0,0"
                                                TextWrapping="Wrap"
-                                               Visibility="{Binding IsSupported, Converter={StaticResource InverseBoolToVis}}" />
+                                               Visibility="{Binding UsesSoftwareDim, Converter={StaticResource BoolToVis}}" />
                                 </Grid>
                             </Border>
                         </DataTemplate>

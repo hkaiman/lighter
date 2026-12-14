@@ -29,9 +29,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _minimizeToTray;
     private bool _closeToTray;
     private bool _startWithWindows;
-    private bool _scheduleActive;
+    private bool _applyingSchedule;
     private bool _updateAvailable;
-    private double _scheduleRestorePercent;
+    private readonly Dictionary<BrightnessSchedule, ActiveScheduleState> _activeSchedules = new();
     private double _globalPercent = 70;
     private string _status = "Ready.";
     private string _latestVersion = string.Empty;
@@ -95,7 +95,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         };
 
         _scheduleTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
-        _scheduleTimer.Tick += (_, _) => EvaluateSchedule();
+        _scheduleTimer.Tick += (_, _) => EvaluateSchedules();
         _scheduleTimer.Start();
 
         _ = CheckForUpdatesAsync();
@@ -118,13 +118,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public string HotkeySummary =>
         $"Global hotkeys: {_hotkeyMasterUp.Display} / {_hotkeyMasterDown.Display} · {_hotkeyToggleWindow.Display} show/hide";
 
-    public bool ScheduleEnabled => _settings.ScheduleEnabled;
-
-    public string ScheduleStart => _settings.ScheduleStart;
-
-    public string ScheduleEnd => _settings.ScheduleEnd;
-
-    public int SchedulePercent => _settings.SchedulePercent;
+    public IReadOnlyList<BrightnessSchedule> Schedules => _settings.Schedules;
 
     public bool GammaDimming => _settings.GammaDimming;
 
@@ -392,15 +386,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         HotkeyGesture masterUp,
         HotkeyGesture masterDown,
         HotkeyGesture toggleWindow,
-        bool scheduleEnabled,
-        string scheduleStart,
-        string scheduleEnd,
-        int schedulePercent,
+        IReadOnlyList<BrightnessSchedule> schedules,
         bool gammaDimming,
         int warmth)
     {
         var source = presets.Count > 0 ? presets : BrightnessPreset.CreateDefaults();
         var previousGamma = _settings.GammaDimming;
+
+        RestoreAllActiveSchedules();
 
         Presets.Clear();
         foreach (var preset in source)
@@ -409,6 +402,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
 
         _settings.Presets = Presets.Select(p => p.Clone()).ToList();
+        _settings.Schedules = schedules.Select(s => s.Clone()).ToList();
 
         _hotkeyMasterUp = masterUp.Clone();
         _hotkeyMasterDown = masterDown.Clone();
@@ -418,20 +412,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _settings.HotkeyToggleWindow = _hotkeyToggleWindow.IsEmpty ? "None" : _hotkeyToggleWindow.Display;
         OnPropertyChanged(nameof(HotkeySummary));
 
-        _settings.ScheduleEnabled = scheduleEnabled;
-        _settings.ScheduleStart = scheduleStart;
-        _settings.ScheduleEnd = scheduleEnd;
-        _settings.SchedulePercent = Math.Clamp(schedulePercent, 0, 100);
         _settings.GammaDimming = gammaDimming;
         _settings.Warmth = Math.Clamp(warmth, 0, 100);
 
         SaveNow();
-
-        EvaluateSchedule();
-        if (_scheduleActive && _settings.ScheduleEnabled)
-        {
-            GlobalPercent = _settings.SchedulePercent;
-        }
 
         if (previousGamma != _settings.GammaDimming)
         {
@@ -452,6 +436,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
 
         ApplyGammaForAll();
+        EvaluateSchedules();
 
         HotkeysChanged?.Invoke(this, EventArgs.Empty);
         Status = "Settings saved.";
@@ -466,56 +451,141 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    public void EvaluateSchedule()
+    public void EvaluateSchedules()
     {
         if (_loading)
         {
             return;
         }
 
-        if (!_settings.ScheduleEnabled)
+        var now = DateTime.Now.TimeOfDay;
+
+        foreach (var pair in _activeSchedules.ToList())
         {
-            if (_scheduleActive)
+            var schedule = pair.Key;
+            if (!_settings.Schedules.Contains(schedule)
+                || !schedule.Enabled
+                || !IsScheduleActive(schedule, now))
             {
-                _scheduleActive = false;
-                GlobalPercent = _scheduleRestorePercent;
-                Status = "Scheduled dimming turned off — previous brightness restored.";
+                RestoreSchedule(pair);
+                _activeSchedules.Remove(schedule);
+            }
+        }
+
+        foreach (var schedule in _settings.Schedules.Where(s => s.Enabled))
+        {
+            if (!IsScheduleActive(schedule, now))
+            {
+                continue;
             }
 
-            return;
-        }
-
-        var active = IsScheduleWindowActive();
-
-        if (active && !_scheduleActive && Monitors.Count > 0)
-        {
-            _scheduleRestorePercent = _globalPercent;
-            _scheduleActive = true;
-            GlobalPercent = _settings.SchedulePercent;
-            Status = $"Scheduled dimming active ({_settings.SchedulePercent}%).";
-        }
-        else if (!active && _scheduleActive)
-        {
-            _scheduleActive = false;
-            GlobalPercent = _scheduleRestorePercent;
-            Status = "Scheduled dimming ended — previous brightness restored.";
+            if (!_activeSchedules.TryGetValue(schedule, out var state))
+            {
+                ActivateSchedule(schedule);
+            }
+            else if (state.AppliedPercent != schedule.Percent)
+            {
+                ApplyScheduleTarget(schedule, state);
+            }
         }
     }
 
-    private bool IsScheduleWindowActive()
+    private static bool IsScheduleActive(BrightnessSchedule schedule, TimeSpan now)
+        => ScheduleTime.TryParse(schedule.Start, out var start)
+           && ScheduleTime.TryParse(schedule.End, out var end)
+           && ScheduleTime.IsActive(now, start, end);
+
+    private IEnumerable<MonitorViewModel> GetScheduleTargets(BrightnessSchedule schedule)
     {
-        if (!_settings.ScheduleEnabled)
+        if (string.IsNullOrWhiteSpace(schedule.TargetKey))
         {
-            return false;
+            return Monitors;
         }
 
-        if (!ScheduleTime.TryParse(_settings.ScheduleStart, out var start)
-            || !ScheduleTime.TryParse(_settings.ScheduleEnd, out var end))
+        return Monitors.Where(m => string.Equals(m.SettingsKey, schedule.TargetKey, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private void ActivateSchedule(BrightnessSchedule schedule)
+    {
+        var targets = GetScheduleTargets(schedule).ToList();
+        if (targets.Count == 0)
         {
-            return false;
+            return;
         }
 
-        return ScheduleTime.IsActive(DateTime.Now.TimeOfDay, start, end);
+        var state = new ActiveScheduleState(schedule.Percent);
+        foreach (var target in targets)
+        {
+            state.Restore[target] = (int)Math.Round(target.Percent);
+        }
+
+        _activeSchedules[schedule] = state;
+        ApplyScheduleTarget(schedule, state);
+    }
+
+    private void ApplyScheduleTarget(BrightnessSchedule schedule, ActiveScheduleState state)
+    {
+        var targets = GetScheduleTargets(schedule).ToList();
+        if (targets.Count == 0)
+        {
+            return;
+        }
+
+        _applyingSchedule = true;
+        try
+        {
+            foreach (var target in targets)
+            {
+                target.Percent = schedule.Percent;
+            }
+        }
+        finally
+        {
+            _applyingSchedule = false;
+        }
+
+        state.AppliedPercent = schedule.Percent;
+        Status = $"Scheduled dimming active for {schedule.TargetName} ({schedule.Percent}%).";
+    }
+
+    private void RestoreSchedule(KeyValuePair<BrightnessSchedule, ActiveScheduleState> pair)
+    {
+        _applyingSchedule = true;
+        try
+        {
+            foreach (var entry in pair.Value.Restore)
+            {
+                if (Monitors.Contains(entry.Key))
+                {
+                    entry.Key.Percent = entry.Value;
+                }
+            }
+        }
+        finally
+        {
+            _applyingSchedule = false;
+        }
+
+        Status = $"Scheduled dimming ended for {pair.Key.TargetName}.";
+    }
+
+    private void RestoreAllActiveSchedules()
+    {
+        foreach (var pair in _activeSchedules.ToList())
+        {
+            RestoreSchedule(pair);
+        }
+
+        _activeSchedules.Clear();
+    }
+
+    private sealed class ActiveScheduleState
+    {
+        public ActiveScheduleState(int appliedPercent) => AppliedPercent = appliedPercent;
+
+        public int AppliedPercent { get; set; }
+
+        public Dictionary<MonitorViewModel, int> Restore { get; } = new();
     }
 
     public async Task<bool> CheckForUpdatesAsync(bool manual = false)
@@ -606,6 +676,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                     }
                 }
 
+                _activeSchedules.Clear();
                 Monitors.Clear();
                 foreach (var device in devices)
                 {
@@ -638,22 +709,19 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 _loading = false;
             }
 
-            if (!IsScheduleWindowActive())
+            foreach (var device in pendingApply)
             {
-                foreach (var device in pendingApply)
+                var monitor = Monitors.FirstOrDefault(m => ReferenceEquals(m.Device, device));
+                if (monitor is null)
                 {
-                    var monitor = Monitors.FirstOrDefault(m => ReferenceEquals(m.Device, device));
-                    if (monitor is null)
-                    {
-                        continue;
-                    }
-
-                    var percent = device.Percent;
-                    _ = Task.Run(() => ApplyBrightness(monitor, percent));
+                    continue;
                 }
+
+                var percent = device.Percent;
+                _ = Task.Run(() => ApplyBrightness(monitor, percent));
             }
 
-            EvaluateSchedule();
+            EvaluateSchedules();
             ApplyGammaForAll();
         }
         catch (Exception ex)
@@ -749,8 +817,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
 
-        _settings.MonitorBrightness[monitor.SettingsKey] = (int)Math.Round(monitor.Percent);
-        ScheduleSave();
+        if (!_applyingSchedule)
+        {
+            _settings.MonitorBrightness[monitor.SettingsKey] = (int)Math.Round(monitor.Percent);
+            ScheduleSave();
+        }
 
         if (_applyingGlobal || Monitors.Count == 0)
         {
@@ -801,7 +872,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         report.AppendLine($"Tray: close={CloseToTray}, minimize={MinimizeToTray}");
         report.AppendLine($"Hotkeys: {_hotkeyMasterUp.Display} (up), {_hotkeyMasterDown.Display} (down), {_hotkeyToggleWindow.Display} (show/hide)");
         report.AppendLine($"Presets: {string.Join(", ", Presets.Select(p => $"{p.Name} {p.Percent}%"))}");
-        report.AppendLine($"Schedule: {(_settings.ScheduleEnabled ? $"{_settings.ScheduleStart}-{_settings.ScheduleEnd} at {_settings.SchedulePercent}% (active={_scheduleActive})" : "off")}");
+        report.AppendLine($"Schedules: {(Schedules.Count == 0 ? "none" : string.Join("; ", Schedules.Select(s => $"{s.TargetName} {s.Start}-{s.End} {s.Percent}%{(s.Enabled ? string.Empty : " (off)")}")))}");
         report.AppendLine($"Software dim overlay active: {IsOverlayActive}");
         report.AppendLine();
         report.AppendLine($"Displays ({Monitors.Count}):");
@@ -836,6 +907,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _displayChangeDebounce.Stop();
         _saveDebounce.Stop();
         _scheduleTimer.Stop();
+        RestoreAllActiveSchedules();
         SaveNow();
         _gamma.Dispose();
         _softwareDim.Dispose();
@@ -847,6 +919,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
+
 
 
 

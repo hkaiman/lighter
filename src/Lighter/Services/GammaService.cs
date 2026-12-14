@@ -1,10 +1,16 @@
-﻿using System.Runtime.InteropServices;
+﻿using System.IO;
+using System.Runtime.InteropServices;
 using Lighter.Models;
 
 namespace Lighter.Services;
 
 public sealed class GammaService : IDisposable
 {
+    private static readonly string MarkerPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Lighter",
+        "gamma-active.txt");
+
     private readonly object _gate = new();
     private readonly Dictionary<string, RampState> _states = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _applied = new(StringComparer.OrdinalIgnoreCase);
@@ -53,11 +59,14 @@ public sealed class GammaService : IDisposable
 
             if (identity)
             {
-                _applied.Remove(key);
+                if (_applied.Remove(key))
+                {
+                    UpdateMarker();
+                }
             }
-            else
+            else if (_applied.Add(key))
             {
-                _applied.Add(key);
+                UpdateMarker();
             }
 
             return true;
@@ -75,6 +84,67 @@ public sealed class GammaService : IDisposable
 
             _applied.Clear();
             _states.Clear();
+            DeleteMarker();
+        }
+    }
+
+    public static void RecoverFromPreviousSession()
+    {
+        try
+        {
+            if (!File.Exists(MarkerPath))
+            {
+                return;
+            }
+
+            foreach (var line in File.ReadAllLines(MarkerPath))
+            {
+                var deviceName = line.Trim();
+                if (!string.IsNullOrWhiteSpace(deviceName))
+                {
+                    SetRamp(deviceName, GammaRamp.Build(1.0, 0));
+                }
+            }
+
+            File.Delete(MarkerPath);
+        }
+        catch
+        {
+            // recovery is best-effort
+        }
+    }
+
+    private void UpdateMarker()
+    {
+        try
+        {
+            if (_applied.Count == 0)
+            {
+                DeleteMarker();
+                return;
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(MarkerPath)!);
+            File.WriteAllLines(MarkerPath, _applied);
+        }
+        catch
+        {
+            // marker is best-effort
+        }
+    }
+
+    private static void DeleteMarker()
+    {
+        try
+        {
+            if (File.Exists(MarkerPath))
+            {
+                File.Delete(MarkerPath);
+            }
+        }
+        catch
+        {
+            // marker is best-effort
         }
     }
 
@@ -135,4 +205,5 @@ public sealed class GammaService : IDisposable
     [DllImport("gdi32.dll", SetLastError = true)]
     private static extern bool SetDeviceGammaRamp(IntPtr hdc, ushort[] ramp);
 }
+
 

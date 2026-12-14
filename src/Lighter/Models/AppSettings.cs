@@ -4,6 +4,7 @@ public sealed class AppSettings
 {
     public Dictionary<string, int> MonitorBrightness { get; set; } = new();
     public List<BrightnessPreset> Presets { get; set; } = new();
+    public List<BrightnessSchedule> Schedules { get; set; } = new();
     public bool MinimizeToTray { get; set; }
     public bool CloseToTray { get; set; } = true;
     public string HotkeyMasterUp { get; set; } = "Ctrl+Alt+Up";
@@ -16,4 +17,5 @@ public sealed class AppSettings
     public bool GammaDimming { get; set; }
     public int Warmth { get; set; }
 }
+
 

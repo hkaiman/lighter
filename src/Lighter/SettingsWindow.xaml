@@ -220,51 +220,111 @@
                         BorderThickness="1"
                         Margin="0,0,0,12">
                     <StackPanel>
-                        <TextBlock Text="Schedule"
-                                   FontSize="14"
-                                   FontWeight="SemiBold" />
-                        <TextBlock Text="Automatically dim at night and restore afterwards."
+                        <Grid>
+                            <TextBlock Text="Schedules"
+                                       FontSize="14"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center" />
+                            <Button Content="Add schedule"
+                                    Command="{Binding AddScheduleCommand}"
+                                    Style="{StaticResource GhostButton}"
+                                    Padding="10,4"
+                                    FontSize="11"
+                                    HorizontalAlignment="Right" />
+                        </Grid>
+                        <TextBlock Text="Apply different brightness to selected displays during a time window."
                                    FontSize="11.5"
                                    Foreground="{StaticResource TextSecondaryBrush}"
-                                   Margin="0,4,0,10" />
+                                   Margin="0,4,0,10"
+                                   TextWrapping="Wrap" />
 
-                        <CheckBox Content="Enable scheduled dimming"
-                                  IsChecked="{Binding ScheduleEnabled}"
-                                  Style="{StaticResource LighterCheckBox}" />
-
-                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                            <TextBlock Text="Dim at"
-                                       VerticalAlignment="Center"
-                                       Foreground="{StaticResource TextSecondaryBrush}" />
-                            <TextBox Width="64"
-                                     AutomationProperties.Name="Schedule start time"
-                                     Text="{Binding ScheduleStart, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource SettingsTextBox}"
-                                     Margin="8,0,18,0" />
-                            <TextBlock Text="Restore at"
-                                       VerticalAlignment="Center"
-                                       Foreground="{StaticResource TextSecondaryBrush}" />
-                            <TextBox Width="64"
-                                     AutomationProperties.Name="Schedule end time"
-                                     Text="{Binding ScheduleEnd, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource SettingsTextBox}"
-                                     Margin="8,0,0,0" />
-                        </StackPanel>
-
-                        <Grid Margin="0,12,0,0">
-                            <TextBlock Text="Scheduled brightness"
-                                       Foreground="{StaticResource TextSecondaryBrush}" />
-                            <TextBlock Text="{Binding SchedulePercentLabel}"
-                                       FontWeight="SemiBold"
-                                       Foreground="{StaticResource AccentBrush}"
-                                       HorizontalAlignment="Right" />
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="24" />
+                                <ColumnDefinition Width="66" />
+                                <ColumnDefinition Width="20" />
+                                <ColumnDefinition Width="66" />
+                                <ColumnDefinition Width="70" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="On" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock Grid.Column="1" Text="Start" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock Grid.Column="3" Text="End" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock Grid.Column="4" Text="%" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock Grid.Column="5" Text="Target" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
                         </Grid>
-                        <Slider Margin="0,8,0,0"
-                                AutomationProperties.Name="Schedule brightness"
-                                Style="{StaticResource LighterSlider}"
-                                Minimum="0"
-                                Maximum="100"
-                                Value="{Binding SchedulePercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                        <ItemsControl ItemsSource="{Binding Schedules}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="24" />
+                                            <ColumnDefinition Width="66" />
+                                            <ColumnDefinition Width="20" />
+                                            <ColumnDefinition Width="66" />
+                                            <ColumnDefinition Width="70" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <CheckBox Grid.Column="0"
+                                                  IsChecked="{Binding Enabled}"
+                                                  AutomationProperties.Name="Schedule enabled"
+                                                  ToolTip="Enable this schedule"
+                                                  Style="{StaticResource LighterCheckBox}"
+                                                  VerticalAlignment="Center" />
+                                        <TextBox Grid.Column="1"
+                                                 Text="{Binding Start, UpdateSourceTrigger=PropertyChanged}"
+                                                 AutomationProperties.Name="Schedule start time"
+                                                 Style="{StaticResource SettingsTextBox}"
+                                                 Margin="0,0,4,0" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="to"
+                                                   FontSize="10"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" />
+                                        <TextBox Grid.Column="3"
+                                                 Text="{Binding End, UpdateSourceTrigger=PropertyChanged}"
+                                                 AutomationProperties.Name="Schedule end time"
+                                                 Style="{StaticResource SettingsTextBox}"
+                                                 Margin="4,0,8,0" />
+                                        <Grid Grid.Column="4" Margin="0,0,8,0">
+                                            <TextBox Text="{Binding Percent, UpdateSourceTrigger=PropertyChanged}"
+                                                     AutomationProperties.Name="Schedule brightness"
+                                                     Style="{StaticResource SettingsTextBox}"
+                                                     TextAlignment="Right"
+                                                     Padding="8,5,20,5" />
+                                            <TextBlock Text="%"
+                                                       FontSize="11"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       HorizontalAlignment="Right"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,8,0"
+                                                       IsHitTestVisible="False" />
+                                        </Grid>
+                                        <Button Grid.Column="5"
+                                                Content="{Binding TargetName}"
+                                                Command="{Binding DataContext.CycleScheduleTargetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}"
+                                                AutomationProperties.Name="Schedule target"
+                                                ToolTip="Click to switch between all displays and a single display."
+                                                Style="{StaticResource GhostButton}"
+                                                Padding="10,4"
+                                                FontSize="11"
+                                                Margin="0,0,8,0" />
+                                        <Button Grid.Column="6"
+                                                Content="Remove"
+                                                Command="{Binding DataContext.RemoveScheduleCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}"
+                                                Style="{StaticResource GhostButton}"
+                                                Padding="10,4"
+                                                FontSize="11" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                         <TextBlock Text="Use 24-hour HH:mm. Overnight ranges such as 22:00 to 07:00 are supported."
                                    FontSize="10.5"
                                    Foreground="{StaticResource TextSecondaryBrush}"
@@ -375,4 +435,5 @@
         </Grid>
     </Grid>
 </Window>
+
 

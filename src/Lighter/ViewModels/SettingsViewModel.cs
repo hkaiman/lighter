@@ -21,10 +21,6 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private HotkeyGesture _masterUp;
     private HotkeyGesture _masterDown;
     private HotkeyGesture _toggleWindow;
-    private bool _scheduleEnabled;
-    private string _scheduleStart;
-    private string _scheduleEnd;
-    private double _schedulePercent;
     private bool _gammaDimming;
     private double _warmth;
     private string _validationMessage = string.Empty;
@@ -41,10 +37,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _masterUp = main.MasterUpHotkey.Clone();
         _masterDown = main.MasterDownHotkey.Clone();
         _toggleWindow = main.ToggleWindowHotkey.Clone();
-        _scheduleEnabled = main.ScheduleEnabled;
-        _scheduleStart = main.ScheduleStart;
-        _scheduleEnd = main.ScheduleEnd;
-        _schedulePercent = main.SchedulePercent;
+        Schedules = new ObservableCollection<BrightnessSchedule>(main.Schedules.Select(s => s.Clone()));
         _gammaDimming = main.GammaDimming;
         _warmth = main.Warmth;
 
@@ -98,6 +91,46 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             preset.TargetName = next.Name;
         });
 
+        AddScheduleCommand = new RelayCommand(() =>
+        {
+            Schedules.Add(BrightnessSchedule.CreateDefault());
+        });
+
+        RemoveScheduleCommand = new RelayCommand<BrightnessSchedule>(schedule =>
+        {
+            if (schedule is not null)
+            {
+                Schedules.Remove(schedule);
+            }
+        });
+
+        CycleScheduleTargetCommand = new RelayCommand<BrightnessSchedule>(schedule =>
+        {
+            if (schedule is null)
+            {
+                return;
+            }
+
+            var options = new List<(string Key, string Name)>
+            {
+                (string.Empty, "All displays")
+            };
+
+            foreach (var monitor in _main.Monitors)
+            {
+                options.Add((monitor.SettingsKey, monitor.Title));
+            }
+
+            var index = options.FindIndex(o => string.Equals(o.Key, schedule.TargetKey, StringComparison.OrdinalIgnoreCase));
+            if (index < 0)
+            {
+                index = 0;
+            }
+
+            var next = options[(index + 1) % options.Count];
+            schedule.TargetKey = next.Key;
+            schedule.TargetName = next.Name;
+        });
         _update = main.LastUpdateInfo;
         if (_update is not null)
         {
@@ -114,6 +147,14 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
     public RelayCommand<BrightnessPreset> CyclePresetTargetCommand { get; }
 
+    public ObservableCollection<BrightnessSchedule> Schedules { get; }
+
+    public RelayCommand AddScheduleCommand { get; }
+
+    public RelayCommand<BrightnessSchedule> RemoveScheduleCommand { get; }
+
+    public RelayCommand<BrightnessSchedule> CycleScheduleTargetCommand { get; }
+
     public string CurrentVersionText => $"Version {UpdateService.CurrentVersion.ToString(3)}";
 
     public string MasterUpText => _masterUp.Display;
@@ -121,70 +162,6 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     public string MasterDownText => _masterDown.Display;
 
     public string ToggleWindowText => _toggleWindow.Display;
-
-    public bool ScheduleEnabled
-    {
-        get => _scheduleEnabled;
-        set
-        {
-            if (_scheduleEnabled == value)
-            {
-                return;
-            }
-
-            _scheduleEnabled = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public string ScheduleStart
-    {
-        get => _scheduleStart;
-        set
-        {
-            if (_scheduleStart == value)
-            {
-                return;
-            }
-
-            _scheduleStart = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public string ScheduleEnd
-    {
-        get => _scheduleEnd;
-        set
-        {
-            if (_scheduleEnd == value)
-            {
-                return;
-            }
-
-            _scheduleEnd = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public double SchedulePercent
-    {
-        get => _schedulePercent;
-        set
-        {
-            var clamped = Math.Clamp(value, 0, 100);
-            if (Math.Abs(_schedulePercent - clamped) < 0.01)
-            {
-                return;
-            }
-
-            _schedulePercent = clamped;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(SchedulePercentLabel));
-        }
-    }
-
-    public string SchedulePercentLabel => $"{Math.Round(_schedulePercent):0}%";
 
     public bool GammaDimming
     {
@@ -370,9 +347,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             return false;
         }
 
-        if (ScheduleEnabled)
+        foreach (var schedule in Schedules.Where(s => s.Enabled))
         {
-            if (!IsValidTime(ScheduleStart) || !IsValidTime(ScheduleEnd))
+            if (!IsValidTime(schedule.Start) || !IsValidTime(schedule.End))
             {
                 error = "Schedule times must use 24-hour HH:mm.";
                 return false;
@@ -384,10 +361,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             _masterUp,
             _masterDown,
             _toggleWindow,
-            ScheduleEnabled,
-            ScheduleStart.Trim(),
-            ScheduleEnd.Trim(),
-            (int)Math.Round(SchedulePercent),
+            Schedules,
             GammaDimming,
             (int)Math.Round(Warmth));
 
@@ -475,6 +449,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
+
 
 
 

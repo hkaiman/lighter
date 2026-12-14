@@ -27,7 +27,7 @@ brighten everything at once.
 - **Start with Windows**, and optional **close/minimize to tray**.
 - **Single instance** — launching again brings the existing window forward.
 - **Advanced DDC/CI controls** on supported monitors: contrast, color preset, and input source.
-- **Scheduled dimming** — dim at a set time and restore automatically.
+- **Per-display schedules** — multiple time windows, each targeting all displays or a single display.
 - **Diagnostics** report with per-display backend and DDC/CI error details.
 - **Built-in updater** with SHA-256 checksum verification and Authenticode publisher checks.
 - **Automated tests** for hotkeys, schedules, brightness mapping, gamma ramps, and update trust.
@@ -72,7 +72,7 @@ does not require administrator rights; it installs to `%LOCALAPPDATA%\Programs\L
 ## Settings
 
 Open **Settings** in the app to edit presets (including which display a preset targets),
-record new hotkeys, configure scheduled dimming, adjust warmth or gamma dimming, and check for
+record new hotkeys, add per-display schedules, adjust warmth or gamma dimming, and check for
 updates. Settings are applied immediately and stored alongside the brightness levels.
 
 ## Updates
@@ -114,7 +114,11 @@ too.
   (`0x14`), and input source (`0x60`) are read and written with the same VCP API. The
   Advanced button appears on each DDC-capable display.
 - **Color** — Warmth and optional software gamma dimming use `SetDeviceGammaRamp` per display.
-  Ramps are restored when the app exits.
+  Ramps are restored when the app exits. If it is force-killed, a marker file lets the next
+  launch reset the ramp before applying the saved settings.
+- **Schedules** — Each schedule captures the current level of its target displays, applies the
+  scheduled level during its window, and restores the captured levels when it ends. Schedule
+  changes are not written back as the user's saved brightness.
 - **Updates** — The release workflow publishes `Lighter.exe.sha256`. The updater verifies that
   checksum and validates Authenticode signatures: signed builds only accept updates signed by
   the same publisher.
@@ -141,8 +145,9 @@ too.
   protected content, and HDR surfaces may not be dimmed, and the overlay appears in screenshots.
 - Brightness is a hardware setting, so it applies to the monitor itself regardless of the
   active source or HDR mode. Software dimming only affects what is currently drawn on screen.
-- Gamma-based warmth/dimming is restored on normal exit. If the process is force-killed, the
-  tint may remain until Windows resets the ramp (sign-out or driver restart).
+- Gamma-based warmth/dimming is restored on normal exit, and recovered on the next launch if
+  the process was force-killed. If it is never relaunched, the tint may remain until Windows
+  resets the ramp (sign-out or driver restart).
 
 ## License
 

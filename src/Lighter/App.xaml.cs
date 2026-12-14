@@ -21,12 +21,22 @@ public partial class App : Application
             return;
         }
 
+        GammaService.RecoverFromPreviousSession();
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
+
         base.OnStartup(e);
 
         var window = new MainWindow();
         MainWindow = window;
         window.Show();
     }
+
+    private static void OnDispatcherUnhandledException(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
+        => GammaService.RecoverFromPreviousSession();
+
+    private static void OnUnhandledException(object sender, UnhandledExceptionEventArgs e)
+        => GammaService.RecoverFromPreviousSession();
 
     protected override void OnExit(ExitEventArgs e)
     {

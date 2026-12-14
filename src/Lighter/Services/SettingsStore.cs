@@ -28,6 +28,23 @@ public static class SettingsStore
                 {
                     settings.MonitorBrightness ??= new Dictionary<string, int>();
                     settings.Presets ??= new List<BrightnessPreset>();
+                    settings.Schedules ??= new List<BrightnessSchedule>();
+
+                    if (settings.Schedules.Count == 0 && settings.ScheduleEnabled)
+                    {
+                        settings.Schedules.Add(new BrightnessSchedule
+                        {
+                            Enabled = true,
+                            Start = settings.ScheduleStart,
+                            End = settings.ScheduleEnd,
+                            Percent = settings.SchedulePercent,
+                            TargetKey = string.Empty,
+                            TargetName = "All displays"
+                        });
+
+                        settings.ScheduleEnabled = false;
+                    }
+
                     return settings;
                 }
             }

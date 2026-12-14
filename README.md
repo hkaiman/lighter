@@ -26,6 +26,7 @@ brighten everything at once.
 - **Layout map** showing how Windows has arranged the displays.
 - **Link display sliders** so per-display changes stay in sync.
 - **Battery-aware dimming** that applies while the laptop runs on battery and restores on AC.
+- **Idle auto-dim** after a configurable period without input, restoring on activity.
 - **Settings export/import** for backup or moving to another PC.
 - **Reapplies after sleep/wake, hot-plug, and display-mode changes.**
 - **Configurable global hotkeys** for master up/down and show/hide.
@@ -249,5 +250,6 @@ the installer is built so the embedded executable is signed too.
 ## License
 
 [MIT](LICENSE)
+
 
 

@@ -111,4 +111,14 @@ internal static class NativeMethods
 
     [DllImport("user32.dll")]
     internal static extern bool SetForegroundWindow(IntPtr hwnd);
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct LastInputInfo
+    {
+        public uint Size;
+        public uint Time;
+    }
+
+    [DllImport("user32.dll")]
+    internal static extern bool GetLastInputInfo(ref LastInputInfo info);
 }

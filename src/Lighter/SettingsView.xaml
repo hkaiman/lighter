@@ -434,7 +434,43 @@
                                 Minimum="0"
                                 Maximum="100"
                                 Value="{Binding BatteryDimPercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        <TextBlock Text="Applies while the laptop is on battery and restores on AC. Active schedules take precedence."
+                        <CheckBox Content="Dim after idle"
+                                  AutomationProperties.Name="Idle dimming"
+                                  IsChecked="{Binding IdleDimEnabled}"
+                                  Style="{StaticResource LighterCheckBox}"
+                                  Margin="0,14,0,0" />
+
+                        <Grid Margin="0,12,0,0">
+                            <TextBlock Text="Idle time"
+                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock Text="{Binding IdleMinutesLabel}"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource AccentBrush}"
+                                       HorizontalAlignment="Right" />
+                        </Grid>
+                        <Slider Margin="0,8,0,0"
+                                AutomationProperties.Name="Idle minutes"
+                                Style="{StaticResource LighterSlider}"
+                                Minimum="1"
+                                Maximum="60"
+                                Value="{Binding IdleDimMinutes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                        <Grid Margin="0,8,0,0">
+                            <TextBlock Text="Idle brightness"
+                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock Text="{Binding IdleDimPercentLabel}"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource AccentBrush}"
+                                       HorizontalAlignment="Right" />
+                        </Grid>
+                        <Slider Margin="0,8,0,0"
+                                AutomationProperties.Name="Idle brightness"
+                                Style="{StaticResource LighterSlider}"
+                                Minimum="0"
+                                Maximum="100"
+                                Value="{Binding IdleDimPercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                        <TextBlock Text="Battery dimming restores on AC. Idle dimming restores on input. Active schedules take precedence."
                                    FontSize="10.5"
                                    Foreground="{StaticResource TextSecondaryBrush}"
                                    Margin="0,8,0,0"

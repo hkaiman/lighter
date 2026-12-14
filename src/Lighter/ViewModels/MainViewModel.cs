@@ -1,11 +1,11 @@
 ﻿using System.Collections.ObjectModel;
-using System.Diagnostics;
-using System.Threading;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
 using Lighter.Infrastructure;
@@ -34,11 +34,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _startMinimized;
     private bool _linkDisplays;
     private bool _linkingDisplays;
-    private bool _batteryDimActive;
-    private bool _batteryUserOverride;
+    private bool _tempDimActive;
+    private bool _tempDimUserOverride;
+    private int? _tempDimAppliedTarget;
     private bool _lastOnBattery;
-    private readonly Dictionary<MonitorViewModel, int> _batteryRestore = new();
-    private readonly DispatcherTimer _batteryTimer;
+    private bool _lastIdleActive;
+    private readonly Dictionary<MonitorViewModel, int> _tempDimRestore = new();
+    private readonly DispatcherTimer _automationTimer;
     private bool _applyingSchedule;
     private bool _suppressSaveOnExit;
     private bool _updateAvailable;
@@ -113,9 +115,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _scheduleTimer.Tick += (_, _) => EvaluateSchedules();
         _scheduleTimer.Start();
 
-        _batteryTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
-        _batteryTimer.Tick += (_, _) => EvaluateBatteryDim();
-        _batteryTimer.Start();
+        _automationTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+        _automationTimer.Tick += (_, _) => EvaluateTemporaryDim();
+        _automationTimer.Start();
         Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
         _ = CheckForUpdatesAsync();
@@ -299,6 +301,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public int BatteryDimPercent => _settings.BatteryDimPercent;
 
+    public bool IdleDimEnabled => _settings.IdleDimEnabled;
+
+    public int IdleDimMinutes => _settings.IdleDimMinutes;
+
+    public int IdleDimPercent => _settings.IdleDimPercent;
+
     public bool UriLinksRegistered
     {
         get => UriRegistration.IsRegistered;
@@ -403,11 +411,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 targets[monitor] = preset.Percent;
             }
 
-            if (_batteryDimActive)
+            if (_tempDimActive)
             {
-                _batteryUserOverride = true;
-                _batteryDimActive = false;
-                _batteryRestore.Clear();
+                _tempDimUserOverride = true;
+                _tempDimActive = false;
+                _tempDimRestore.Clear();
             }
 
             FadeTo(targets, persist: true);
@@ -645,7 +653,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         int warmth,
         bool startMinimized,
         bool batteryDimEnabled,
-        int batteryDimPercent)
+        int batteryDimPercent,
+        bool idleDimEnabled,
+        int idleDimMinutes,
+        int idleDimPercent)
     {
         var source = presets.Count > 0 ? presets : BrightnessPreset.CreateDefaults();
         var previousGamma = _settings.GammaDimming;
@@ -678,6 +689,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(StartMinimized));
         _settings.BatteryDimEnabled = batteryDimEnabled;
         _settings.BatteryDimPercent = Math.Clamp(batteryDimPercent, 0, 100);
+        _settings.IdleDimEnabled = idleDimEnabled;
+        _settings.IdleDimMinutes = Math.Clamp(idleDimMinutes, 1, 120);
+        _settings.IdleDimPercent = Math.Clamp(idleDimPercent, 0, 100);
 
         SaveNow();
 
@@ -804,7 +818,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
         }
 
-        EvaluateBatteryDim();
+        EvaluateTemporaryDim();
     }
 
     private bool IsScheduleActive(BrightnessSchedule schedule, TimeSpan now)
@@ -874,10 +888,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
 
-        if (_batteryDimActive)
+        if (_tempDimActive)
         {
-            _batteryDimActive = false;
-            _batteryRestore.Clear();
+            _tempDimActive = false;
+            _tempDimAppliedTarget = null;
+            _tempDimRestore.Clear();
         }
 
         var state = new ActiveScheduleState(schedule.Percent);
@@ -1224,11 +1239,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             _fades.Remove(monitor);
         }
 
-        if (_batteryDimActive && !_applyingSchedule && _suppressSaveFades == 0)
+        if (_tempDimActive && !_applyingSchedule && _suppressSaveFades == 0)
         {
-            _batteryUserOverride = true;
-            _batteryDimActive = false;
-            _batteryRestore.Clear();
+            _tempDimUserOverride = true;
+            _tempDimActive = false;
+            _tempDimAppliedTarget = null;
+            _tempDimRestore.Clear();
         }
 
         if (_linkDisplays && !_applyingSchedule && _suppressSaveFades == 0)
@@ -1249,9 +1265,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     private void OnPowerModeChanged(object sender, Microsoft.Win32.PowerModeChangedEventArgs e)
-        => Application.Current?.Dispatcher.BeginInvoke(new Action(EvaluateBatteryDim));
+        => Application.Current?.Dispatcher.BeginInvoke(new Action(EvaluateTemporaryDim));
 
-    private void EvaluateBatteryDim()
+    private void EvaluateTemporaryDim()
     {
         if (_loading)
         {
@@ -1264,42 +1280,90 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (onBattery != _lastOnBattery)
         {
             _lastOnBattery = onBattery;
-            _batteryUserOverride = false;
+            _tempDimUserOverride = false;
         }
 
-        var goal = _settings.BatteryDimEnabled
-            && _settings.BatteryDimPercent < 100
-            && onBattery
-            && !_batteryUserOverride;
+        var idleActive = _settings.IdleDimEnabled
+            && GetIdleTime() >= TimeSpan.FromMinutes(Math.Max(1, _settings.IdleDimMinutes));
 
-        if (goal && !_batteryDimActive && Monitors.Count > 0 && _activeSchedules.Count == 0)
+        if (idleActive != _lastIdleActive)
         {
-            _batteryRestore.Clear();
-            foreach (var monitor in Monitors)
+            _lastIdleActive = idleActive;
+            _tempDimUserOverride = false;
+        }
+
+        int? batteryTarget = _settings.BatteryDimEnabled && onBattery
+            ? Math.Clamp(_settings.BatteryDimPercent, 0, 100)
+            : null;
+        int? idleTarget = idleActive
+            ? Math.Clamp(_settings.IdleDimPercent, 0, 100)
+            : null;
+
+        int? target = null;
+        if (batteryTarget.HasValue || idleTarget.HasValue)
+        {
+            target = Math.Min(batteryTarget ?? 100, idleTarget ?? 100);
+        }
+
+        if (_activeSchedules.Count > 0 || _tempDimUserOverride)
+        {
+            target = null;
+        }
+
+        if (target.HasValue && Monitors.Count > 0)
+        {
+            if (!_tempDimActive)
             {
-                _batteryRestore[monitor] = (int)Math.Round(monitor.Percent);
+                _tempDimRestore.Clear();
+                foreach (var monitor in Monitors)
+                {
+                    _tempDimRestore[monitor] = (int)Math.Round(monitor.Percent);
+                }
+
+                _tempDimActive = true;
+                _tempDimAppliedTarget = null;
             }
 
-            _batteryDimActive = true;
-            FadeTo(Monitors.ToDictionary(m => m, _ => _settings.BatteryDimPercent), persist: false);
-            Status = $"Battery dimming active ({_settings.BatteryDimPercent}%).";
+            if (_tempDimAppliedTarget != target)
+            {
+                FadeTo(Monitors.ToDictionary(m => m, _ => target.Value), persist: false);
+                _tempDimAppliedTarget = target;
+                Status = $"Automatic dimming active ({target}%).";
+            }
         }
-        else if (_batteryDimActive && (!goal || _activeSchedules.Count > 0))
+        else if (_tempDimActive)
         {
-            var restore = _batteryRestore
+            var restore = _tempDimRestore
                 .Where(entry => Monitors.Contains(entry.Key))
                 .ToDictionary(entry => entry.Key, entry => entry.Value);
 
-            _batteryDimActive = false;
-            _batteryRestore.Clear();
+            _tempDimActive = false;
+            _tempDimAppliedTarget = null;
+            _tempDimRestore.Clear();
 
             if (restore.Count > 0)
             {
                 FadeTo(restore, persist: false);
             }
 
-            Status = "Battery dimming ended - previous brightness restored.";
+            Status = "Automatic dimming ended - previous brightness restored.";
         }
+    }
+
+    private static TimeSpan GetIdleTime()
+    {
+        var info = new NativeMethods.LastInputInfo
+        {
+            Size = (uint)Marshal.SizeOf<NativeMethods.LastInputInfo>()
+        };
+
+        if (!NativeMethods.GetLastInputInfo(ref info))
+        {
+            return TimeSpan.Zero;
+        }
+
+        var elapsed = unchecked((uint)Environment.TickCount - info.Time);
+        return TimeSpan.FromMilliseconds(elapsed);
     }
 
     private void ScheduleSave()
@@ -1373,7 +1437,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _displayChangeDebounce.Stop();
         _saveDebounce.Stop();
         _scheduleTimer.Stop();
-        _batteryTimer.Stop();
+        _automationTimer.Stop();
         Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         CancelAllFades();
         RestoreAllActiveSchedules();
@@ -1393,6 +1457,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
+
+
 
 
 

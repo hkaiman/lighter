@@ -11,6 +11,9 @@ public sealed class AppSettings
     public bool LinkDisplays { get; set; }
     public bool BatteryDimEnabled { get; set; }
     public int BatteryDimPercent { get; set; } = 40;
+    public bool IdleDimEnabled { get; set; }
+    public int IdleDimMinutes { get; set; } = 5;
+    public int IdleDimPercent { get; set; } = 20;
     public string HotkeyMasterUp { get; set; } = "Ctrl+Alt+Up";
     public string HotkeyMasterDown { get; set; } = "Ctrl+Alt+Down";
     public string HotkeyToggleWindow { get; set; } = "Ctrl+Alt+L";
@@ -23,6 +26,7 @@ public sealed class AppSettings
     public double SunLatitude { get; set; }
     public double SunLongitude { get; set; }
 }
+
 
 
 

@@ -34,6 +34,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private string _sunLongitudeText = "0";
     private bool _batteryDimEnabled;
     private double _batteryDimPercent;
+    private bool _idleDimEnabled;
+    private double _idleDimMinutes;
+    private double _idleDimPercent;
     private string _validationMessage = string.Empty;
     private string _updateStatus = string.Empty;
     private bool _isChecking;
@@ -60,6 +63,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _sunLongitudeText = main.SunLongitude.ToString("0.###", CultureInfo.InvariantCulture);
         _batteryDimEnabled = main.BatteryDimEnabled;
         _batteryDimPercent = main.BatteryDimPercent;
+        _idleDimEnabled = main.IdleDimEnabled;
+        _idleDimMinutes = main.IdleDimMinutes;
+        _idleDimPercent = main.IdleDimPercent;
 
         AddPresetCommand = new RelayCommand(() =>
         {
@@ -302,6 +308,59 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     }
 
     public string BatteryDimPercentLabel => $"{Math.Round(_batteryDimPercent):0}%";
+
+    public bool IdleDimEnabled
+    {
+        get => _idleDimEnabled;
+        set
+        {
+            if (_idleDimEnabled == value)
+            {
+                return;
+            }
+
+            _idleDimEnabled = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public double IdleDimMinutes
+    {
+        get => _idleDimMinutes;
+        set
+        {
+            var clamped = Math.Clamp(value, 1, 120);
+            if (Math.Abs(_idleDimMinutes - clamped) < 0.01)
+            {
+                return;
+            }
+
+            _idleDimMinutes = clamped;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IdleMinutesLabel));
+        }
+    }
+
+    public string IdleMinutesLabel => $"{Math.Round(_idleDimMinutes):0} min";
+
+    public double IdleDimPercent
+    {
+        get => _idleDimPercent;
+        set
+        {
+            var clamped = Math.Clamp(value, 0, 100);
+            if (Math.Abs(_idleDimPercent - clamped) < 0.01)
+            {
+                return;
+            }
+
+            _idleDimPercent = clamped;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IdleDimPercentLabel));
+        }
+    }
+
+    public string IdleDimPercentLabel => $"{Math.Round(_idleDimPercent):0}%";
 
     public string SunLongitudeText
     {
@@ -565,7 +624,10 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             (int)Math.Round(Warmth),
             StartMinimized,
             BatteryDimEnabled,
-            (int)Math.Round(BatteryDimPercent));
+            (int)Math.Round(BatteryDimPercent),
+            IdleDimEnabled,
+            (int)Math.Round(IdleDimMinutes),
+            (int)Math.Round(IdleDimPercent));
 
         return true;
     }
@@ -651,6 +713,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
+
 
 
 

@@ -1,0 +1,71 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version without the v prefix, e.g. 1.4.0"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+
+      - name: Resolve version
+        id: version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -like "refs/tags/v*") {
+            $version = $env:GITHUB_REF.Substring("refs/tags/v".Length)
+          } elseif ("${{ github.event.inputs.version }}") {
+            $version = "${{ github.event.inputs.version }}"
+          } else {
+            $version = (Select-String -Path "src/Lighter/Lighter.csproj" -Pattern "<Version>(.*?)</Version>").Matches.Groups[1].Value
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Set assembly version
+        shell: pwsh
+        run: |
+          $path = "src/Lighter/Lighter.csproj"
+          $version = "${{ steps.version.outputs.version }}"
+          (Get-Content $path -Raw) -replace "<Version>.*?</Version>", "<Version>$version</Version>" | Set-Content $path -NoNewline
+
+      - name: Publish
+        run: dotnet publish src/Lighter/Lighter.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o dist
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) {
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          & $iscc "installer/Lighter.iss" "/DMyAppVersion=${{ steps.version.outputs.version }}"
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: Lighter v${{ steps.version.outputs.version }}
+          files: |
+            dist/Lighter.exe
+            dist/installer/Lighter-Setup-${{ steps.version.outputs.version }}.exe
+          generate_release_notes: true

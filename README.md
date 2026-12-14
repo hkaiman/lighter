@@ -19,13 +19,15 @@ brighten everything at once.
 - Laptop internal panels are controlled through **WMI** when DDC/CI is unavailable.
 - Displays with no hardware brightness control get **software dimming** via a click-through overlay, so every screen stays adjustable.
 - A master **All displays** slider that follows all monitors.
-- **Presets** (Work, Evening, Night) in the window and the tray menu.
+- **Presets** (Work, Evening, Night) in the window and the tray menu, editable in Settings.
 - **Remembers** each display's level and restores it on launch.
 - **Reapplies after sleep/wake, hot-plug, and display-mode changes.**
-- **Global hotkeys**: `Ctrl+Alt+↑ / ↓` for all displays, `Ctrl+Alt+L` to show or hide the window.
+- **Configurable global hotkeys** for master up/down and show/hide.
 - **Start with Windows**, and optional **close/minimize to tray**.
 - **Single instance** — launching again brings the existing window forward.
+- **Scheduled dimming** — dim at a set time and restore automatically.
 - **Diagnostics** report with per-display backend and DDC/CI error details.
+- **Built-in updater** that checks GitHub Releases and can install a new version.
 - Automatic re-scan when a display is connected or disconnected.
 - A notification-area icon: double-click to show the window, right-click to exit.
 - Clean, dark WPF interface with no background services or separate processes.
@@ -57,6 +59,24 @@ not need the .NET runtime installed:
 ```
 
 The output is written to `dist\Lighter.exe`.
+
+## Install
+
+Download the installer or the portable `Lighter.exe` from
+[GitHub Releases](https://github.com/hkaiman/lighter/releases). The installer is per-user and
+does not require administrator rights; it installs to `%LOCALAPPDATA%\Programs\Lighter`.
+
+## Settings
+
+Open **Settings** in the app to edit presets, record new hotkeys, configure scheduled dimming,
+and check for updates. Settings are applied immediately and stored alongside the brightness
+levels.
+
+## Updates
+
+Lighter checks GitHub Releases on launch. When a newer version is available, an **Update**
+button appears in the header; the Settings window can also check manually. The portable exe
+and per-user install update in place and restart automatically.
 
 ## How it works
 

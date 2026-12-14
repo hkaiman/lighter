@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.Windows;
 using Lighter.Models;
 using Forms = System.Windows.Forms;
@@ -10,6 +12,8 @@ public sealed class TrayIconService : IDisposable
     private readonly Window _window;
     private readonly Forms.NotifyIcon _icon;
     private readonly Forms.ContextMenuStrip _menu;
+    private readonly Forms.ToolStripMenuItem _presetMenu;
+    private readonly ObservableCollection<BrightnessPreset> _presets;
     private readonly Action _exit;
     private readonly Action<BrightnessPreset> _applyPreset;
     private bool _balloonShown;
@@ -18,35 +22,27 @@ public sealed class TrayIconService : IDisposable
     public TrayIconService(
         Window window,
         Action exit,
-        IReadOnlyList<BrightnessPreset> presets,
+        ObservableCollection<BrightnessPreset> presets,
         Action<BrightnessPreset> applyPreset)
     {
         _window = window;
         _exit = exit;
+        _presets = presets;
         _applyPreset = applyPreset;
+        _presets.CollectionChanged += OnPresetsChanged;
 
         var showItem = new Forms.ToolStripMenuItem("Show Lighter");
         showItem.Click += (_, _) => ShowWindow();
 
-        var presetMenu = new Forms.ToolStripMenuItem("Presets");
-        foreach (var preset in presets)
-        {
-            var captured = preset;
-            var item = new Forms.ToolStripMenuItem($"{preset.Name} ({preset.Percent}%)");
-            item.Click += (_, _) => _applyPreset(captured);
-            presetMenu.DropDownItems.Add(item);
-        }
+        _presetMenu = new Forms.ToolStripMenuItem("Presets");
+        RebuildPresetMenu();
 
         var exitItem = new Forms.ToolStripMenuItem("Exit");
         exitItem.Click += (_, _) => _exit();
 
         _menu = new Forms.ContextMenuStrip();
         _menu.Items.Add(showItem);
-        if (presetMenu.DropDownItems.Count > 0)
-        {
-            _menu.Items.Add(presetMenu);
-        }
-
+        _menu.Items.Add(_presetMenu);
         _menu.Items.Add(new Forms.ToolStripSeparator());
         _menu.Items.Add(exitItem);
 
@@ -58,6 +54,26 @@ public sealed class TrayIconService : IDisposable
             ContextMenuStrip = _menu
         };
         _icon.DoubleClick += (_, _) => ShowWindow();
+    }
+
+    private void OnPresetsChanged(object? sender, NotifyCollectionChangedEventArgs e) => RebuildPresetMenu();
+
+    private void RebuildPresetMenu()
+    {
+        _presetMenu.DropDownItems.Clear();
+
+        foreach (var preset in _presets)
+        {
+            var captured = preset;
+            var item = new Forms.ToolStripMenuItem($"{preset.Name} ({preset.Percent}%)");
+            item.Click += (_, _) => _applyPreset(captured);
+            _presetMenu.DropDownItems.Add(item);
+        }
+
+        if (_presetMenu.DropDownItems.Count == 0)
+        {
+            _presetMenu.DropDownItems.Add(new Forms.ToolStripMenuItem("(no presets)") { Enabled = false });
+        }
     }
 
     private void ShowWindow()
@@ -130,6 +146,7 @@ public sealed class TrayIconService : IDisposable
         }
 
         _disposed = true;
+        _presets.CollectionChanged -= OnPresetsChanged;
         _icon.Visible = false;
         _icon.Dispose();
         _menu.Dispose();

@@ -1,0 +1,415 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using Lighter.Infrastructure;
+using Lighter.Models;
+using Lighter.Services;
+
+namespace Lighter.ViewModels;
+
+public enum HotkeyTarget
+{
+    MasterUp,
+    MasterDown,
+    ToggleWindow
+}
+
+public sealed class SettingsViewModel : INotifyPropertyChanged
+{
+    private readonly MainViewModel _main;
+    private HotkeyGesture _masterUp;
+    private HotkeyGesture _masterDown;
+    private HotkeyGesture _toggleWindow;
+    private bool _scheduleEnabled;
+    private string _scheduleStart;
+    private string _scheduleEnd;
+    private double _schedulePercent;
+    private string _validationMessage = string.Empty;
+    private string _updateStatus = string.Empty;
+    private bool _isChecking;
+    private bool _isDownloading;
+    private bool _updateReady;
+    private UpdateInfo? _update;
+
+    public SettingsViewModel(MainViewModel main)
+    {
+        _main = main;
+        Presets = new ObservableCollection<BrightnessPreset>(main.Presets.Select(p => p.Clone()));
+        _masterUp = main.MasterUpHotkey.Clone();
+        _masterDown = main.MasterDownHotkey.Clone();
+        _toggleWindow = main.ToggleWindowHotkey.Clone();
+        _scheduleEnabled = main.ScheduleEnabled;
+        _scheduleStart = main.ScheduleStart;
+        _scheduleEnd = main.ScheduleEnd;
+        _schedulePercent = main.SchedulePercent;
+
+        AddPresetCommand = new RelayCommand(() =>
+        {
+            var index = 1;
+            string name;
+            do
+            {
+                name = $"Preset {index}";
+                index++;
+            }
+            while (Presets.Any(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)));
+
+            Presets.Add(new BrightnessPreset { Name = name, Percent = 50 });
+        });
+
+        RemovePresetCommand = new RelayCommand<BrightnessPreset>(preset =>
+        {
+            if (preset is not null)
+            {
+                Presets.Remove(preset);
+            }
+        });
+
+        _update = main.LastUpdateInfo;
+        if (_update is not null)
+        {
+            _updateReady = true;
+            _updateStatus = $"Version {_update.Version.ToString(3)} is available.";
+        }
+    }
+
+    public ObservableCollection<BrightnessPreset> Presets { get; }
+
+    public RelayCommand AddPresetCommand { get; }
+
+    public RelayCommand<BrightnessPreset> RemovePresetCommand { get; }
+
+    public string CurrentVersionText => $"Version {UpdateService.CurrentVersion.ToString(3)}";
+
+    public string MasterUpText => _masterUp.Display;
+
+    public string MasterDownText => _masterDown.Display;
+
+    public string ToggleWindowText => _toggleWindow.Display;
+
+    public bool ScheduleEnabled
+    {
+        get => _scheduleEnabled;
+        set
+        {
+            if (_scheduleEnabled == value)
+            {
+                return;
+            }
+
+            _scheduleEnabled = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string ScheduleStart
+    {
+        get => _scheduleStart;
+        set
+        {
+            if (_scheduleStart == value)
+            {
+                return;
+            }
+
+            _scheduleStart = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string ScheduleEnd
+    {
+        get => _scheduleEnd;
+        set
+        {
+            if (_scheduleEnd == value)
+            {
+                return;
+            }
+
+            _scheduleEnd = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public double SchedulePercent
+    {
+        get => _schedulePercent;
+        set
+        {
+            var clamped = Math.Clamp(value, 0, 100);
+            if (Math.Abs(_schedulePercent - clamped) < 0.01)
+            {
+                return;
+            }
+
+            _schedulePercent = clamped;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SchedulePercentLabel));
+        }
+    }
+
+    public string SchedulePercentLabel => $"{Math.Round(_schedulePercent):0}%";
+
+    public string ValidationMessage
+    {
+        get => _validationMessage;
+        set
+        {
+            if (_validationMessage == value)
+            {
+                return;
+            }
+
+            _validationMessage = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string UpdateStatus
+    {
+        get => _updateStatus;
+        private set
+        {
+            if (_updateStatus == value)
+            {
+                return;
+            }
+
+            _updateStatus = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool IsChecking
+    {
+        get => _isChecking;
+        private set
+        {
+            if (_isChecking == value)
+            {
+                return;
+            }
+
+            _isChecking = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool IsDownloading
+    {
+        get => _isDownloading;
+        private set
+        {
+            if (_isDownloading == value)
+            {
+                return;
+            }
+
+            _isDownloading = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(CanInstall));
+        }
+    }
+
+    public bool UpdateReady
+    {
+        get => _updateReady;
+        private set
+        {
+            if (_updateReady == value)
+            {
+                return;
+            }
+
+            _updateReady = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(CanInstall));
+        }
+    }
+
+    public bool CanInstall => _updateReady && !_isDownloading && _update?.DownloadUrl is not null;
+
+    public bool TryAssignHotkey(HotkeyTarget target, HotkeyGesture gesture, out string error)
+    {
+        error = string.Empty;
+
+        if (!gesture.IsValid)
+        {
+            error = "Include Ctrl, Alt, or Win in the shortcut.";
+            return false;
+        }
+
+        var others = new Dictionary<HotkeyTarget, HotkeyGesture>
+        {
+            [HotkeyTarget.MasterUp] = _masterUp,
+            [HotkeyTarget.MasterDown] = _masterDown,
+            [HotkeyTarget.ToggleWindow] = _toggleWindow
+        };
+
+        foreach (var pair in others)
+        {
+            if (pair.Key != target && pair.Value.SameAs(gesture))
+            {
+                error = $"That shortcut is already used for {Describe(pair.Key)}.";
+                return false;
+            }
+        }
+
+        switch (target)
+        {
+            case HotkeyTarget.MasterUp:
+                _masterUp = gesture.Clone();
+                OnPropertyChanged(nameof(MasterUpText));
+                break;
+            case HotkeyTarget.MasterDown:
+                _masterDown = gesture.Clone();
+                OnPropertyChanged(nameof(MasterDownText));
+                break;
+            case HotkeyTarget.ToggleWindow:
+                _toggleWindow = gesture.Clone();
+                OnPropertyChanged(nameof(ToggleWindowText));
+                break;
+        }
+
+        return true;
+    }
+
+    public bool TrySave(out string error)
+    {
+        error = string.Empty;
+
+        if (Presets.Count == 0)
+        {
+            error = "Add at least one preset.";
+            return false;
+        }
+
+        if (Presets.Any(p => string.IsNullOrWhiteSpace(p.Name)))
+        {
+            error = "Every preset needs a name.";
+            return false;
+        }
+
+        var duplicate = Presets
+            .GroupBy(p => p.Name.Trim(), StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault(g => g.Count() > 1);
+
+        if (duplicate is not null)
+        {
+            error = $"Preset name \"{duplicate.Key}\" is used more than once.";
+            return false;
+        }
+
+        if (ScheduleEnabled)
+        {
+            if (!IsValidTime(ScheduleStart) || !IsValidTime(ScheduleEnd))
+            {
+                error = "Schedule times must use 24-hour HH:mm.";
+                return false;
+            }
+        }
+
+        _main.ApplySettings(
+            Presets,
+            _masterUp,
+            _masterDown,
+            _toggleWindow,
+            ScheduleEnabled,
+            ScheduleStart.Trim(),
+            ScheduleEnd.Trim(),
+            (int)Math.Round(SchedulePercent));
+
+        return true;
+    }
+
+    public async Task CheckUpdatesAsync()
+    {
+        if (IsChecking)
+        {
+            return;
+        }
+
+        IsChecking = true;
+        UpdateStatus = "Checking for updates…";
+
+        try
+        {
+            var succeeded = await _main.CheckForUpdatesAsync(manual: true);
+            if (!succeeded)
+            {
+                UpdateStatus = "Could not check for updates.";
+                return;
+            }
+
+            _update = _main.LastUpdateInfo;
+            UpdateReady = _update is not null;
+            UpdateStatus = _update is null
+                ? $"Lighter {UpdateService.CurrentVersion.ToString(3)} is up to date."
+                : $"Version {_update.Version.ToString(3)} is available.";
+        }
+        finally
+        {
+            IsChecking = false;
+        }
+    }
+
+    public async Task InstallUpdateAsync()
+    {
+        if (_update is null || IsDownloading || _update.DownloadUrl is null)
+        {
+            return;
+        }
+
+        IsDownloading = true;
+        UpdateStatus = $"Downloading v{_update.Version.ToString(3)}…";
+
+        try
+        {
+            var path = await UpdateService.DownloadAsync(_update);
+            UpdateStatus = "Installing and restarting…";
+            UpdateService.ApplyAndRestart(path);
+        }
+        catch (Exception ex)
+        {
+            UpdateStatus = "Update failed: " + ex.Message;
+            IsDownloading = false;
+        }
+    }
+
+    public void OpenReleasePage()
+    {
+        var url = _update?.ReleaseUrl ?? "https://github.com/hkaiman/lighter/releases";
+        try
+        {
+            Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
+        }
+        catch
+        {
+            // opening the browser is best-effort
+        }
+    }
+
+    private static bool IsValidTime(string? text)
+        => TimeSpan.TryParseExact(
+            text?.Trim(),
+            new[] { @"h\:mm", @"hh\:mm", @"h\:mm\:ss", @"hh\:mm\:ss" },
+            CultureInfo.InvariantCulture,
+            out var value)
+            && value >= TimeSpan.Zero
+            && value < TimeSpan.FromDays(1);
+
+    private static string Describe(HotkeyTarget target) => target switch
+    {
+        HotkeyTarget.MasterUp => "master up",
+        HotkeyTarget.MasterDown => "master down",
+        _ => "show/hide"
+    };
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private void OnPropertyChanged([CallerMemberName] string? name = null)
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}

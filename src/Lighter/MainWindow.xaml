@@ -40,6 +40,10 @@
             <StackPanel Orientation="Horizontal"
                         HorizontalAlignment="Right"
                         VerticalAlignment="Center">
+                <Button Content="Settings"
+                        Click="OnSettingsClick"
+                        Style="{StaticResource GhostButton}"
+                        Margin="0,0,8,0" />
                 <Button Content="Diagnostics"
                         Click="OnDiagnosticsClick"
                         Style="{StaticResource GhostButton}"
@@ -47,6 +51,11 @@
                 <Button Content="Refresh"
                         Command="{Binding RefreshCommand}"
                         Style="{StaticResource GhostButton}" />
+                <Button Content="Update"
+                        Click="OnUpdateClick"
+                        Style="{StaticResource PrimaryButton}"
+                        Margin="8,0,0,0"
+                        Visibility="{Binding UpdateAvailable, Converter={StaticResource BoolToVis}}" />
             </StackPanel>
         </Grid>
 
@@ -271,7 +280,7 @@
                               IsChecked="{Binding MinimizeToTray}"
                               Style="{StaticResource LighterCheckBox}" />
                 </WrapPanel>
-                <TextBlock Text="Global hotkeys: Ctrl+Alt+↑ / ↓ adjust all displays · Ctrl+Alt+L show/hide"
+                <TextBlock Text="{Binding HotkeySummary}"
                            FontSize="10.5"
                            Foreground="{StaticResource TextSecondaryBrush}"
                            Margin="0,9,0,0"

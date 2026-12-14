@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -18,6 +19,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly SoftwareDimService _softwareDim = new();
     private readonly DispatcherTimer _displayChangeDebounce;
     private readonly DispatcherTimer _saveDebounce;
+    private readonly DispatcherTimer _scheduleTimer;
     private readonly AppSettings _settings;
     private bool _busy;
     private bool _loading = true;
@@ -27,8 +29,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _minimizeToTray;
     private bool _closeToTray;
     private bool _startWithWindows;
+    private bool _scheduleActive;
+    private bool _updateAvailable;
+    private double _scheduleRestorePercent;
     private double _globalPercent = 70;
     private string _status = "Ready.";
+    private string _latestVersion = string.Empty;
+    private HotkeyGesture _hotkeyMasterUp = HotkeyGesture.Empty();
+    private HotkeyGesture _hotkeyMasterDown = HotkeyGesture.Empty();
+    private HotkeyGesture _hotkeyToggleWindow = HotkeyGesture.Empty();
 
     public MainViewModel()
     {
@@ -41,6 +50,26 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _minimizeToTray = _settings.MinimizeToTray;
         _closeToTray = _settings.CloseToTray;
         _startWithWindows = StartupService.IsEnabled;
+
+        _hotkeyMasterUp = HotkeyGesture.Parse(_settings.HotkeyMasterUp);
+        if (_hotkeyMasterUp.IsEmpty)
+        {
+            _hotkeyMasterUp = HotkeyGesture.MasterUpDefault();
+        }
+
+        _hotkeyMasterDown = HotkeyGesture.Parse(_settings.HotkeyMasterDown);
+        if (_hotkeyMasterDown.IsEmpty)
+        {
+            _hotkeyMasterDown = HotkeyGesture.MasterDownDefault();
+        }
+
+        _hotkeyToggleWindow = HotkeyGesture.Parse(_settings.HotkeyToggleWindow);
+        if (_hotkeyToggleWindow.IsEmpty)
+        {
+            _hotkeyToggleWindow = HotkeyGesture.ToggleWindowDefault();
+        }
+
+        Presets = new ObservableCollection<BrightnessPreset>(_settings.Presets.Select(p => p.Clone()));
 
         RefreshCommand = new RelayCommand(() => _ = RefreshAsync(), () => !_busy);
         ApplyPresetCommand = new RelayCommand<BrightnessPreset>(preset =>
@@ -64,15 +93,59 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             _saveDebounce.Stop();
             SaveNow();
         };
+
+        _scheduleTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        _scheduleTimer.Tick += (_, _) => EvaluateSchedule();
+        _scheduleTimer.Start();
+
+        _ = CheckForUpdatesAsync();
     }
 
     public ObservableCollection<MonitorViewModel> Monitors { get; } = new();
 
-    public IReadOnlyList<BrightnessPreset> Presets => _settings.Presets;
+    public ObservableCollection<BrightnessPreset> Presets { get; }
 
     public RelayCommand RefreshCommand { get; }
 
     public RelayCommand<BrightnessPreset> ApplyPresetCommand { get; }
+
+    public HotkeyGesture MasterUpHotkey => _hotkeyMasterUp;
+
+    public HotkeyGesture MasterDownHotkey => _hotkeyMasterDown;
+
+    public HotkeyGesture ToggleWindowHotkey => _hotkeyToggleWindow;
+
+    public string HotkeySummary =>
+        $"Global hotkeys: {_hotkeyMasterUp.Display} / {_hotkeyMasterDown.Display} · {_hotkeyToggleWindow.Display} show/hide";
+
+    public bool ScheduleEnabled => _settings.ScheduleEnabled;
+
+    public string ScheduleStart => _settings.ScheduleStart;
+
+    public string ScheduleEnd => _settings.ScheduleEnd;
+
+    public int SchedulePercent => _settings.SchedulePercent;
+
+    public bool UpdateAvailable
+    {
+        get => _updateAvailable;
+        private set
+        {
+            if (_updateAvailable == value)
+            {
+                return;
+            }
+
+            _updateAvailable = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string LatestVersionText => _latestVersion;
+
+    public UpdateInfo? LastUpdateInfo { get; private set; }
+
+    public event EventHandler? HotkeysChanged;
 
     public bool HasDisplays => Monitors.Count > 0;
 
@@ -254,6 +327,159 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         SettingsStore.Save(_settings);
     }
 
+    public void SetStatus(string message) => Status = message;
+
+    public void ApplySettings(
+        IReadOnlyList<BrightnessPreset> presets,
+        HotkeyGesture masterUp,
+        HotkeyGesture masterDown,
+        HotkeyGesture toggleWindow,
+        bool scheduleEnabled,
+        string scheduleStart,
+        string scheduleEnd,
+        int schedulePercent)
+    {
+        var source = presets.Count > 0 ? presets : BrightnessPreset.CreateDefaults();
+
+        Presets.Clear();
+        foreach (var preset in source)
+        {
+            Presets.Add(preset.Clone());
+        }
+
+        _settings.Presets = Presets.Select(p => p.Clone()).ToList();
+
+        _hotkeyMasterUp = masterUp.Clone();
+        _hotkeyMasterDown = masterDown.Clone();
+        _hotkeyToggleWindow = toggleWindow.Clone();
+        _settings.HotkeyMasterUp = _hotkeyMasterUp.IsEmpty ? "None" : _hotkeyMasterUp.Display;
+        _settings.HotkeyMasterDown = _hotkeyMasterDown.IsEmpty ? "None" : _hotkeyMasterDown.Display;
+        _settings.HotkeyToggleWindow = _hotkeyToggleWindow.IsEmpty ? "None" : _hotkeyToggleWindow.Display;
+        OnPropertyChanged(nameof(HotkeySummary));
+
+        _settings.ScheduleEnabled = scheduleEnabled;
+        _settings.ScheduleStart = scheduleStart;
+        _settings.ScheduleEnd = scheduleEnd;
+        _settings.SchedulePercent = Math.Clamp(schedulePercent, 0, 100);
+
+        SaveNow();
+
+        EvaluateSchedule();
+        if (_scheduleActive && _settings.ScheduleEnabled)
+        {
+            GlobalPercent = _settings.SchedulePercent;
+        }
+
+        HotkeysChanged?.Invoke(this, EventArgs.Empty);
+        Status = "Settings saved.";
+    }
+
+    public void EvaluateSchedule()
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        if (!_settings.ScheduleEnabled)
+        {
+            if (_scheduleActive)
+            {
+                _scheduleActive = false;
+                GlobalPercent = _scheduleRestorePercent;
+                Status = "Scheduled dimming turned off — previous brightness restored.";
+            }
+
+            return;
+        }
+
+        var active = IsScheduleWindowActive();
+
+        if (active && !_scheduleActive && Monitors.Count > 0)
+        {
+            _scheduleRestorePercent = _globalPercent;
+            _scheduleActive = true;
+            GlobalPercent = _settings.SchedulePercent;
+            Status = $"Scheduled dimming active ({_settings.SchedulePercent}%).";
+        }
+        else if (!active && _scheduleActive)
+        {
+            _scheduleActive = false;
+            GlobalPercent = _scheduleRestorePercent;
+            Status = "Scheduled dimming ended — previous brightness restored.";
+        }
+    }
+
+    private bool IsScheduleWindowActive()
+    {
+        if (!_settings.ScheduleEnabled)
+        {
+            return false;
+        }
+
+        if (!TryParseTime(_settings.ScheduleStart, out var start) || !TryParseTime(_settings.ScheduleEnd, out var end))
+        {
+            return false;
+        }
+
+        var now = DateTime.Now.TimeOfDay;
+        return start <= end
+            ? now >= start && now < end
+            : now >= start || now < end;
+    }
+
+    public async Task<bool> CheckForUpdatesAsync(bool manual = false)
+    {
+        if (manual)
+        {
+            Status = "Checking for updates…";
+        }
+
+        try
+        {
+            var update = await UpdateService.CheckAsync();
+            if (update is null)
+            {
+                UpdateAvailable = false;
+                if (manual)
+                {
+                    Status = $"Lighter {UpdateService.CurrentVersion.ToString(3)} is up to date.";
+                }
+
+                return true;
+            }
+
+            LastUpdateInfo = update;
+            _latestVersion = update.Version.ToString(3);
+            UpdateAvailable = true;
+            OnPropertyChanged(nameof(LatestVersionText));
+
+            if (manual)
+            {
+                Status = $"Update available: v{_latestVersion}.";
+            }
+
+            return true;
+        }
+        catch
+        {
+            if (manual)
+            {
+                Status = "Could not check for updates.";
+            }
+
+            return false;
+        }
+    }
+
+    private static bool TryParseTime(string? text, out TimeSpan time)
+    {
+        var formats = new[] { @"h\:mm", @"hh\:mm", @"h\:mm\:ss", @"hh\:mm\:ss" };
+        return TimeSpan.TryParseExact(text?.Trim(), formats, CultureInfo.InvariantCulture, out time)
+            && time >= TimeSpan.Zero
+            && time < TimeSpan.FromDays(1);
+    }
+
     private async Task RefreshAsync()
     {
         if (_busy)
@@ -330,17 +556,22 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 _loading = false;
             }
 
-            foreach (var device in pendingApply)
+            if (!IsScheduleWindowActive())
             {
-                var monitor = Monitors.FirstOrDefault(m => ReferenceEquals(m.Device, device));
-                if (monitor is null)
+                foreach (var device in pendingApply)
                 {
-                    continue;
-                }
+                    var monitor = Monitors.FirstOrDefault(m => ReferenceEquals(m.Device, device));
+                    if (monitor is null)
+                    {
+                        continue;
+                    }
 
-                var percent = device.Percent;
-                _ = Task.Run(() => ApplyBrightness(monitor, percent));
+                    var percent = device.Percent;
+                    _ = Task.Run(() => ApplyBrightness(monitor, percent));
+                }
             }
+
+            EvaluateSchedule();
         }
         catch (Exception ex)
         {
@@ -475,8 +706,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         report.AppendLine($"Settings: {SettingsStore.Location}");
         report.AppendLine($"Start with Windows: {StartWithWindows}");
         report.AppendLine($"Tray: close={CloseToTray}, minimize={MinimizeToTray}");
-        report.AppendLine("Hotkeys: Ctrl+Alt+Up/Down (master), Ctrl+Alt+L (show/hide)");
+        report.AppendLine($"Hotkeys: {_hotkeyMasterUp.Display} (up), {_hotkeyMasterDown.Display} (down), {_hotkeyToggleWindow.Display} (show/hide)");
         report.AppendLine($"Presets: {string.Join(", ", Presets.Select(p => $"{p.Name} {p.Percent}%"))}");
+        report.AppendLine($"Schedule: {(_settings.ScheduleEnabled ? $"{_settings.ScheduleStart}-{_settings.ScheduleEnd} at {_settings.SchedulePercent}% (active={_scheduleActive})" : "off")}");
         report.AppendLine($"Software dim overlay active: {IsOverlayActive}");
         report.AppendLine();
         report.AppendLine($"Displays ({Monitors.Count}):");
@@ -510,6 +742,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         _displayChangeDebounce.Stop();
         _saveDebounce.Stop();
+        _scheduleTimer.Stop();
         SaveNow();
         _softwareDim.Dispose();
         _service.Dispose();
@@ -520,4 +753,6 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
+
+
 

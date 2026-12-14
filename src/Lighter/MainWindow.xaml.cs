@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel;
 using System.Windows;
 using System.Windows.Interop;
+using Lighter.Models;
 using Lighter.Services;
 using Lighter.ViewModels;
 
@@ -18,24 +19,17 @@ public partial class MainWindow : Window
     private const int HotkeyMasterDown = 0x4C02;
     private const int HotkeyToggleWindow = 0x4C03;
 
-    private const uint ModAlt = 0x0001;
-    private const uint ModControl = 0x0002;
-    private const uint ModNoRepeat = 0x4000;
-    private const uint VkUp = 0x26;
-    private const uint VkDown = 0x28;
-    private const uint VkL = 0x4C;
-
     private readonly MainViewModel _viewModel;
     private readonly TrayIconService _trayIcon;
     private HwndSource? _source;
     private bool _exiting;
-    private bool _hotkeysRegistered;
 
     public MainWindow()
     {
         InitializeComponent();
         _viewModel = new MainViewModel();
         _trayIcon = new TrayIconService(this, RequestExit, _viewModel.Presets, _viewModel.ApplyPreset);
+        _viewModel.HotkeysChanged += OnHotkeysChanged;
         DataContext = _viewModel;
 
         SourceInitialized += OnSourceInitialized;
@@ -85,6 +79,7 @@ public partial class MainWindow : Window
     private void OnClosed(object? sender, EventArgs e)
     {
         UnregisterHotkeys();
+        _viewModel.HotkeysChanged -= OnHotkeysChanged;
         _source?.RemoveHook(WndProc);
         _trayIcon.Dispose();
         _viewModel.Dispose();
@@ -136,18 +131,45 @@ public partial class MainWindow : Window
             return;
         }
 
-        var modifiers = ModControl | ModAlt | ModNoRepeat;
-        var handle = _source.Handle;
+        UnregisterHotkeys();
 
-        NativeMethods.RegisterHotKey(handle, HotkeyMasterUp, modifiers, VkUp);
-        NativeMethods.RegisterHotKey(handle, HotkeyMasterDown, modifiers, VkDown);
-        NativeMethods.RegisterHotKey(handle, HotkeyToggleWindow, modifiers, VkL);
-        _hotkeysRegistered = true;
+        var handle = _source.Handle;
+        var failed = new List<string>();
+
+        if (!TryRegister(handle, HotkeyMasterUp, _viewModel.MasterUpHotkey))
+        {
+            failed.Add("master up");
+        }
+
+        if (!TryRegister(handle, HotkeyMasterDown, _viewModel.MasterDownHotkey))
+        {
+            failed.Add("master down");
+        }
+
+        if (!TryRegister(handle, HotkeyToggleWindow, _viewModel.ToggleWindowHotkey))
+        {
+            failed.Add("show/hide");
+        }
+
+        if (failed.Count > 0)
+        {
+            _viewModel.SetStatus("Could not register hotkeys: " + string.Join(", ", failed));
+        }
+    }
+
+    private static bool TryRegister(IntPtr handle, int id, HotkeyGesture gesture)
+    {
+        if (gesture.IsEmpty)
+        {
+            return true;
+        }
+
+        return NativeMethods.RegisterHotKey(handle, id, gesture.RegisterModifiers, gesture.VirtualKey);
     }
 
     private void UnregisterHotkeys()
     {
-        if (_source is null || !_hotkeysRegistered)
+        if (_source is null)
         {
             return;
         }
@@ -156,7 +178,28 @@ public partial class MainWindow : Window
         NativeMethods.UnregisterHotKey(handle, HotkeyMasterUp);
         NativeMethods.UnregisterHotKey(handle, HotkeyMasterDown);
         NativeMethods.UnregisterHotKey(handle, HotkeyToggleWindow);
-        _hotkeysRegistered = false;
+    }
+
+    private void OnHotkeysChanged(object? sender, EventArgs e) => RegisterHotkeys();
+
+    private void OnSettingsClick(object sender, RoutedEventArgs e)
+    {
+        var window = new SettingsWindow(_viewModel)
+        {
+            Owner = this
+        };
+
+        window.ShowDialog();
+    }
+
+    private void OnUpdateClick(object sender, RoutedEventArgs e)
+    {
+        var window = new SettingsWindow(_viewModel, focusUpdates: true)
+        {
+            Owner = this
+        };
+
+        window.ShowDialog();
     }
 
     private void ToggleWindow()
@@ -233,3 +276,4 @@ public partial class MainWindow : Window
         NativeMethods.DwmSetWindowAttribute(handle, 36, ref text, sizeof(int));
     }
 }
+

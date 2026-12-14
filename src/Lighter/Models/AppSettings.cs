@@ -6,4 +6,11 @@ public sealed class AppSettings
     public List<BrightnessPreset> Presets { get; set; } = new();
     public bool MinimizeToTray { get; set; }
     public bool CloseToTray { get; set; } = true;
+    public string HotkeyMasterUp { get; set; } = "Ctrl+Alt+Up";
+    public string HotkeyMasterDown { get; set; } = "Ctrl+Alt+Down";
+    public string HotkeyToggleWindow { get; set; } = "Ctrl+Alt+L";
+    public bool ScheduleEnabled { get; set; }
+    public string ScheduleStart { get; set; } = "22:00";
+    public string ScheduleEnd { get; set; } = "07:00";
+    public int SchedulePercent { get; set; } = 25;
 }

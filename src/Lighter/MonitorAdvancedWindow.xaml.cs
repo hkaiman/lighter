@@ -1,0 +1,281 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using Lighter.Services;
+using Lighter.ViewModels;
+
+namespace Lighter;
+
+public partial class MonitorAdvancedWindow : Window
+{
+    private readonly MainViewModel _main;
+    private readonly MonitorViewModel _monitor;
+    private readonly DispatcherTimer _contrastTimer;
+    private bool _loading;
+    private int _currentColorValue;
+    private int _currentInputValue;
+
+    public MonitorAdvancedWindow(MainViewModel main, MonitorViewModel monitor)
+    {
+        InitializeComponent();
+        _main = main;
+        _monitor = monitor;
+        var device = monitor.Device;
+
+        Title = $"Advanced - {monitor.Title}";
+        TitleText.Text = monitor.Title;
+        SubtitleText.Text = string.IsNullOrWhiteSpace(device.Description)
+            ? $"{device.Width} × {device.Height}"
+            : $"{device.Description}  ·  {device.Width} × {device.Height}";
+
+        _contrastTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        _contrastTimer.Tick += OnContrastTimerTick;
+
+        var any = false;
+
+        if (device.SupportsContrast)
+        {
+            any = true;
+            var start = device.ContrastMaximum > 0
+                ? Math.Round(device.Contrast * 100.0 / device.ContrastMaximum)
+                : 0;
+
+            _loading = true;
+            ContrastSlider.Value = Math.Clamp(start, 0, 100);
+            ContrastLabel.Text = $"{Math.Round(ContrastSlider.Value):0}%";
+            _loading = false;
+
+            ContrastSlider.ValueChanged += OnContrastChanged;
+            ContrastSection.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            ContrastSection.Visibility = Visibility.Collapsed;
+        }
+
+        if (device.SupportsColorPreset)
+        {
+            any = true;
+            BuildColorOptions(device.ColorPreset);
+            ColorSection.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            ColorSection.Visibility = Visibility.Collapsed;
+        }
+
+        if (device.SupportsInputSource)
+        {
+            any = true;
+            BuildInputOptions(device.InputSource);
+            InputSection.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            InputSection.Visibility = Visibility.Collapsed;
+        }
+
+        if (!any)
+        {
+            StatusText.Text = "This monitor does not expose any advanced controls.";
+        }
+
+        Loaded += (_, _) => ApplyDarkTitleBar();
+        Closed += (_, _) => _contrastTimer.Stop();
+    }
+
+    private void OnContrastChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        ContrastLabel.Text = $"{Math.Round(e.NewValue):0}%";
+
+        if (_loading)
+        {
+            return;
+        }
+
+        _contrastTimer.Stop();
+        _contrastTimer.Start();
+    }
+
+    private void OnContrastTimerTick(object? sender, EventArgs e)
+    {
+        _contrastTimer.Stop();
+        var percent = (int)Math.Round(ContrastSlider.Value);
+        _ = ApplyAsync(
+            () => _main.SetContrast(_monitor, percent),
+            $"Contrast set to {percent}%.",
+            "Could not set contrast.");
+    }
+
+    private void BuildColorOptions(int current)
+    {
+        var options = new List<(int Value, string Name)>
+        {
+            (0x01, "sRGB"),
+            (0x02, "5000K"),
+            (0x03, "6500K"),
+            (0x04, "7500K"),
+            (0x05, "8200K"),
+            (0x06, "9300K"),
+            (0x07, "10000K"),
+            (0x08, "11500K"),
+            (0x09, "User 1"),
+            (0x0A, "User 2"),
+            (0x0B, "User 3"),
+            (0x0C, "User 4")
+        };
+
+        if (options.All(o => o.Value != current))
+        {
+            options.Add((current, $"Current ({current})"));
+        }
+
+        _currentColorValue = current;
+
+        foreach (var option in options)
+        {
+            var radio = new RadioButton
+            {
+                Content = option.Name,
+                Tag = option.Value,
+                GroupName = "ColorPreset",
+                Style = (Style)FindResource("OptionPill"),
+                IsChecked = option.Value == current
+            };
+            radio.Checked += OnColorChecked;
+            ColorPanel.Children.Add(radio);
+        }
+    }
+
+    private void OnColorChecked(object sender, RoutedEventArgs e)
+    {
+        if (_loading || sender is not RadioButton radio || radio.Tag is not int value)
+        {
+            return;
+        }
+
+        if (value == _currentColorValue)
+        {
+            return;
+        }
+
+        _currentColorValue = value;
+        _ = ApplyAsync(
+            () => _main.SetColorPreset(_monitor, value),
+            $"Color preset set to {radio.Content}.",
+            "Could not set the color preset.");
+    }
+
+    private void BuildInputOptions(int current)
+    {
+        var options = new List<(int Value, string Name)>
+        {
+            (0x01, "VGA"),
+            (0x02, "DVI"),
+            (0x03, "HDMI"),
+            (0x04, "DisplayPort"),
+            (0x05, "Composite"),
+            (0x06, "S-Video"),
+            (0x07, "Component"),
+            (0x1B, "USB-C")
+        };
+
+        if (options.All(o => o.Value != current))
+        {
+            options.Add((current, $"Current ({current})"));
+        }
+
+        _currentInputValue = current;
+
+        foreach (var option in options)
+        {
+            var radio = new RadioButton
+            {
+                Content = option.Name,
+                Tag = option.Value,
+                GroupName = "InputSource",
+                Style = (Style)FindResource("OptionPill"),
+                IsChecked = option.Value == current
+            };
+            radio.Checked += OnInputChecked;
+            InputPanel.Children.Add(radio);
+        }
+    }
+
+    private void OnInputChecked(object sender, RoutedEventArgs e)
+    {
+        if (_loading || sender is not RadioButton radio || radio.Tag is not int value)
+        {
+            return;
+        }
+
+        if (value == _currentInputValue)
+        {
+            return;
+        }
+
+        var result = MessageBox.Show(
+            this,
+            $"Switch {_monitor.Title} to {radio.Content}? The screen can go dark until the monitor is changed back.",
+            "Change input",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (result != MessageBoxResult.Yes)
+        {
+            _loading = true;
+            RestoreInputSelection(_currentInputValue);
+            _loading = false;
+            StatusText.Text = "Input change cancelled.";
+            return;
+        }
+
+        _currentInputValue = value;
+        _ = ApplyAsync(
+            () => _main.SetInputSource(_monitor, value),
+            $"Input switched to {radio.Content}. The display may go dark.",
+            "Could not change the input source.");
+    }
+
+    private void RestoreInputSelection(int value)
+    {
+        foreach (var child in InputPanel.Children)
+        {
+            if (child is RadioButton radio && radio.Tag is int candidate && candidate == value)
+            {
+                radio.IsChecked = true;
+                return;
+            }
+        }
+    }
+
+    private async Task ApplyAsync(Func<bool> action, string successMessage, string failureMessage)
+    {
+        var ok = await Task.Run(action);
+        StatusText.Text = ok ? successMessage : failureMessage;
+    }
+
+    private void OnCloseClick(object sender, RoutedEventArgs e) => Close();
+
+    private void ApplyDarkTitleBar()
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero)
+        {
+            return;
+        }
+
+        var enabled = 1;
+        if (NativeMethods.DwmSetWindowAttribute(handle, 20, ref enabled, sizeof(int)) != 0)
+        {
+            NativeMethods.DwmSetWindowAttribute(handle, 19, ref enabled, sizeof(int));
+        }
+
+        var caption = 0x00140F0B;
+        NativeMethods.DwmSetWindowAttribute(handle, 35, ref caption, sizeof(int));
+
+        var text = 0x00F8F4F2;
+        NativeMethods.DwmSetWindowAttribute(handle, 36, ref text, sizeof(int));
+    }
+}

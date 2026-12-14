@@ -13,6 +13,10 @@ on:
 permissions:
   contents: write
 
+env:
+  SIGNING_PFX_BASE64: ${{ secrets.SIGNING_PFX_BASE64 }}
+  SIGNING_PFX_PASSWORD: ${{ secrets.SIGNING_PFX_PASSWORD }}
+
 jobs:
   release:
     runs-on: windows-latest
@@ -48,6 +52,21 @@ jobs:
       - name: Publish
         run: dotnet publish src/Lighter/Lighter.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o dist
 
+      - name: Test
+        run: dotnet test Lighter.sln -c Release
+
+      - name: Sign portable executable
+        if: env.SIGNING_PFX_BASE64 != '' && env.SIGNING_PFX_PASSWORD != ''
+        shell: pwsh
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "Lighter.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGNING_PFX_BASE64))
+          $signtool = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1).FullName
+          if (-not $signtool) { throw "signtool.exe was not found" }
+          & $signtool sign /f $pfx /p $env:SIGNING_PFX_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 "dist\Lighter.exe"
+          if ($LASTEXITCODE -ne 0) { throw "Signing the portable executable failed" }
+          Remove-Item $pfx -Force
+
       - name: Install Inno Setup
         run: choco install innosetup -y --no-progress
 
@@ -59,6 +78,19 @@ jobs:
             $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           }
           & $iscc "installer/Lighter.iss" "/DMyAppVersion=${{ steps.version.outputs.version }}"
+
+      - name: Sign installer
+        if: env.SIGNING_PFX_BASE64 != '' && env.SIGNING_PFX_PASSWORD != ''
+        shell: pwsh
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "Lighter.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGNING_PFX_BASE64))
+          $signtool = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1).FullName
+          if (-not $signtool) { throw "signtool.exe was not found" }
+          $installer = "dist\installer\Lighter-Setup-${{ steps.version.outputs.version }}.exe"
+          & $signtool sign /f $pfx /p $env:SIGNING_PFX_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $installer
+          if ($LASTEXITCODE -ne 0) { throw "Signing the installer failed" }
+          Remove-Item $pfx -Force
 
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2

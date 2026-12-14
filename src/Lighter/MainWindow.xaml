@@ -212,6 +212,14 @@
                                                                FontWeight="SemiBold"
                                                                Foreground="#8FB7FF" />
                                                 </Border>
+                                                <Button Content="Advanced"
+                                                        Click="OnAdvancedClick"
+                                                        Style="{StaticResource GhostButton}"
+                                                        Padding="8,2"
+                                                        FontSize="10"
+                                                        Margin="8,0,0,0"
+                                                        VerticalAlignment="Center"
+                                                        Visibility="{Binding HasAdvancedControls, Converter={StaticResource BoolToVis}}" />
                                             </StackPanel>
                                             <TextBlock Text="{Binding Subtitle}"
                                                        FontSize="11.5"
@@ -307,3 +315,4 @@
         </Grid>
     </Grid>
 </Window>
+

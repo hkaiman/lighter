@@ -1,7 +1,6 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Globalization;
 using System.Runtime.CompilerServices;
 using Lighter.Infrastructure;
 using Lighter.Models;
@@ -392,14 +391,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
-    private static bool IsValidTime(string? text)
-        => TimeSpan.TryParseExact(
-            text?.Trim(),
-            new[] { @"h\:mm", @"hh\:mm", @"h\:mm\:ss", @"hh\:mm\:ss" },
-            CultureInfo.InvariantCulture,
-            out var value)
-            && value >= TimeSpan.Zero
-            && value < TimeSpan.FromDays(1);
+    private static bool IsValidTime(string? text) => ScheduleTime.TryParse(text, out _);
 
     private static string Describe(HotkeyTarget target) => target switch
     {
@@ -413,3 +405,5 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
+
+

@@ -5,6 +5,10 @@ namespace Lighter.Services;
 
 public sealed class MonitorService : IDisposable
 {
+    private const byte VcpContrast = 0x12;
+    private const byte VcpColorPreset = 0x14;
+    private const byte VcpInputSource = 0x60;
+
     private readonly object _gate = new();
     private readonly WmiBrightnessService _wmi = new();
     private readonly List<MonitorDevice> _devices = new();
@@ -81,8 +85,10 @@ public sealed class MonitorService : IDisposable
                 return false;
             }
 
-            var range = device.Maximum - device.Minimum;
-            var value = (uint)Math.Round(device.Minimum + range * (percent / 100.0));
+            var value = BrightnessScale.ToNative(
+                percent,
+                (uint)Math.Max(0, device.Minimum),
+                (uint)Math.Max(0, device.Maximum));
 
             var ok = NativeMethods.SetMonitorBrightness(device.Handle, value);
             if (!ok)
@@ -93,6 +99,65 @@ public sealed class MonitorService : IDisposable
             if (ok)
             {
                 device.Percent = percent;
+            }
+
+            return ok;
+        }
+    }
+
+    public bool SetContrast(MonitorDevice device, int percent)
+    {
+        lock (_gate)
+        {
+            if (_disposed || device.Handle == IntPtr.Zero || !device.SupportsContrast || device.ContrastMaximum <= 0)
+            {
+                return false;
+            }
+
+            var clamped = Math.Clamp(percent, 0, 100);
+            var value = (uint)Math.Round(device.ContrastMaximum * (clamped / 100.0));
+            var ok = NativeMethods.SetVCPFeature(device.Handle, VcpContrast, value);
+            if (ok)
+            {
+                device.Contrast = (int)value;
+            }
+
+            return ok;
+        }
+    }
+
+    public bool SetColorPreset(MonitorDevice device, int value)
+    {
+        lock (_gate)
+        {
+            if (_disposed || device.Handle == IntPtr.Zero || !device.SupportsColorPreset)
+            {
+                return false;
+            }
+
+            var ok = NativeMethods.SetVCPFeature(device.Handle, VcpColorPreset, (uint)value);
+            if (ok)
+            {
+                device.ColorPreset = value;
+            }
+
+            return ok;
+        }
+    }
+
+    public bool SetInputSource(MonitorDevice device, int value)
+    {
+        lock (_gate)
+        {
+            if (_disposed || device.Handle == IntPtr.Zero || !device.SupportsInputSource)
+            {
+                return false;
+            }
+
+            var ok = NativeMethods.SetVCPFeature(device.Handle, VcpInputSource, (uint)value);
+            if (ok)
+            {
+                device.InputSource = value;
             }
 
             return ok;
@@ -183,32 +248,83 @@ public sealed class MonitorService : IDisposable
         {
             device.Minimum = (int)min;
             device.Maximum = (int)max;
-            device.Percent = ToPercent(current, min, max);
+            device.Percent = BrightnessScale.ToPercent(current, min, max);
             device.Supported = true;
             device.Diagnostics = $"DDC/CI OK via GetMonitorBrightness (range {min}-{max}).";
-            return;
         }
-
-        var brightnessError = Marshal.GetLastWin32Error();
-
-        if (NativeMethods.GetVCPFeatureAndVCPFeatureReply(
-                device.Handle,
-                NativeMethods.VcpBrightness,
-                out _,
-                out var vcpCurrent,
-                out var vcpMax)
-            && vcpMax > 0)
+        else
         {
-            device.Minimum = 0;
-            device.Maximum = (int)vcpMax;
-            device.Percent = ToPercent(vcpCurrent, 0, vcpMax);
-            device.Supported = true;
-            device.Diagnostics = $"DDC/CI OK via VCP 0x10 (max {vcpMax}).";
-            return;
+            var brightnessError = Marshal.GetLastWin32Error();
+
+            if (NativeMethods.GetVCPFeatureAndVCPFeatureReply(
+                    device.Handle,
+                    NativeMethods.VcpBrightness,
+                    out _,
+                    out var vcpCurrent,
+                    out var vcpMax)
+                && vcpMax > 0)
+            {
+                device.Minimum = 0;
+                device.Maximum = (int)vcpMax;
+                device.Percent = BrightnessScale.ToPercent(vcpCurrent, 0, vcpMax);
+                device.Supported = true;
+                device.Diagnostics = $"DDC/CI OK via VCP 0x10 (max {vcpMax}).";
+            }
+            else
+            {
+                var vcpError = Marshal.GetLastWin32Error();
+                device.Diagnostics = $"DDC/CI unavailable (GetMonitorBrightness error {brightnessError}, VCP 0x10 error {vcpError}).";
+            }
         }
 
-        var vcpError = Marshal.GetLastWin32Error();
-        device.Diagnostics = $"DDC/CI unavailable (GetMonitorBrightness error {brightnessError}, VCP 0x10 error {vcpError}).";
+        ReadAdvanced(device);
+    }
+
+    private static void ReadAdvanced(MonitorDevice device)
+    {
+        var notes = new List<string>();
+
+        if (TryGetVcp(device.Handle, VcpContrast, out var contrast, out var contrastMax))
+        {
+            device.SupportsContrast = true;
+            device.Contrast = (int)contrast;
+            device.ContrastMaximum = (int)contrastMax;
+            notes.Add($"contrast {contrast}/{contrastMax}");
+        }
+
+        if (TryGetVcp(device.Handle, VcpColorPreset, out var colorPreset, out var colorPresetMax))
+        {
+            device.SupportsColorPreset = true;
+            device.ColorPreset = (int)colorPreset;
+            device.ColorPresetMaximum = (int)colorPresetMax;
+            notes.Add($"color preset {colorPreset}");
+        }
+
+        if (TryGetVcp(device.Handle, VcpInputSource, out var input, out var inputMax))
+        {
+            device.SupportsInputSource = true;
+            device.InputSource = (int)input;
+            device.InputSourceMaximum = (int)inputMax;
+            notes.Add($"input source {input}");
+        }
+
+        if (notes.Count > 0)
+        {
+            device.Diagnostics += " Advanced: " + string.Join(", ", notes) + ".";
+        }
+    }
+
+    private static bool TryGetVcp(IntPtr handle, byte code, out uint current, out uint maximum)
+    {
+        if (NativeMethods.GetVCPFeatureAndVCPFeatureReply(handle, code, out _, out current, out maximum)
+            && maximum > 0)
+        {
+            return true;
+        }
+
+        current = 0;
+        maximum = 0;
+        return false;
     }
 
     private void AttachWmi(List<MonitorDevice> devices)
@@ -279,17 +395,6 @@ public sealed class MonitorService : IDisposable
 
         var parts = id.Split('\\', StringSplitOptions.RemoveEmptyEntries);
         return parts.Length >= 2 ? parts[1] : null;
-    }
-
-    private static int ToPercent(uint value, uint min, uint max)
-    {
-        if (max <= min)
-        {
-            return 0;
-        }
-
-        var ratio = (value - min) / (double)(max - min);
-        return (int)Math.Round(Math.Clamp(ratio, 0.0, 1.0) * 100.0);
     }
 
     private void DestroyHandles()

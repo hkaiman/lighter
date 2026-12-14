@@ -255,6 +255,19 @@ public partial class MainWindow : Window
         window.ShowDialog();
     }
 
+    private void OnAdvancedClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: MonitorViewModel monitor } && monitor.HasAdvancedControls)
+        {
+            var window = new MonitorAdvancedWindow(_viewModel, monitor)
+            {
+                Owner = this
+            };
+
+            window.ShowDialog();
+        }
+    }
+
     private void ApplyDarkTitleBar()
     {
         var handle = new WindowInteropHelper(this).Handle;

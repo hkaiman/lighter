@@ -25,9 +25,11 @@ brighten everything at once.
 - **Configurable global hotkeys** for master up/down and show/hide.
 - **Start with Windows**, and optional **close/minimize to tray**.
 - **Single instance** — launching again brings the existing window forward.
+- **Advanced DDC/CI controls** on supported monitors: contrast, color preset, and input source.
 - **Scheduled dimming** — dim at a set time and restore automatically.
 - **Diagnostics** report with per-display backend and DDC/CI error details.
 - **Built-in updater** that checks GitHub Releases and can install a new version.
+- **Automated tests** for hotkey parsing, schedule windows, and brightness mapping.
 - Automatic re-scan when a display is connected or disconnected.
 - A notification-area icon: double-click to show the window, right-click to exit.
 - Clean, dark WPF interface with no background services or separate processes.
@@ -78,12 +80,36 @@ Lighter checks GitHub Releases on launch. When a newer version is available, an 
 button appears in the header; the Settings window can also check manually. The portable exe
 and per-user install update in place and restart automatically.
 
+## Tests
+
+```powershell
+dotnet test Lighter.sln -c Release
+```
+
+The tests cover hotkey parsing, schedule windows, and brightness mapping. They run in CI on
+every push.
+
+## Code signing
+
+The release workflow signs `Lighter.exe` and the installer when these repository secrets are
+present:
+
+- `SIGNING_PFX_BASE64` — base64 of a code-signing `.pfx` file.
+- `SIGNING_PFX_PASSWORD` — its password.
+
+Without them the release is published unsigned, so Windows SmartScreen may warn on first run.
+The portable exe is signed before the installer is built, so the embedded executable is signed
+too.
+
 ## How it works
 
 - **DDC/CI** — Display monitors are enumerated with `EnumDisplayMonitors`, and their
   physical handles are opened through `dxva2.dll`. Brightness is read and written with the
   VCP `0x10` feature (`GetMonitorBrightness` / `SetMonitorBrightness`, with
   `GetVCPFeatureAndVCPFeatureReply` / `SetVCPFeature` as a fallback).
+- **Advanced controls** — Where the monitor supports them, contrast (`0x12`), color preset
+  (`0x14`), and input source (`0x60`) are read and written with the same VCP API. The
+  Advanced button appears on each DDC-capable display.
 - **WMI** — Built-in laptop panels generally do not expose DDC/CI. When a panel is detected
   without a physical DDC handle, Lighter matches it by hardware ID and controls it through
   `root\wmi` (`WmiMonitorBrightness` / `WmiMonitorBrightnessMethods`).

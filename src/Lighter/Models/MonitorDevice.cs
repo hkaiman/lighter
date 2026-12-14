@@ -26,4 +26,16 @@ public sealed class MonitorDevice
     public int Minimum { get; set; }
     public int Maximum { get; set; }
     public int Percent { get; set; }
+
+    public bool SupportsContrast { get; set; }
+    public int Contrast { get; set; }
+    public int ContrastMaximum { get; set; }
+
+    public bool SupportsColorPreset { get; set; }
+    public int ColorPreset { get; set; }
+    public int ColorPresetMaximum { get; set; }
+
+    public bool SupportsInputSource { get; set; }
+    public int InputSource { get; set; }
+    public int InputSourceMaximum { get; set; }
 }

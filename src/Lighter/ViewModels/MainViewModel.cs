@@ -1,6 +1,5 @@
 ﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -308,6 +307,42 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    public bool SetContrast(MonitorViewModel monitor, int percent)
+    {
+        try
+        {
+            return _service.SetContrast(monitor.Device, percent);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public bool SetColorPreset(MonitorViewModel monitor, int value)
+    {
+        try
+        {
+            return _service.SetColorPreset(monitor.Device, value);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public bool SetInputSource(MonitorViewModel monitor, int value)
+    {
+        try
+        {
+            return _service.SetInputSource(monitor.Device, value);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public void ScheduleRefresh(int delayMs = 700, bool forceReapplySaved = false)
     {
         if (forceReapplySaved)
@@ -417,15 +452,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             return false;
         }
 
-        if (!TryParseTime(_settings.ScheduleStart, out var start) || !TryParseTime(_settings.ScheduleEnd, out var end))
+        if (!ScheduleTime.TryParse(_settings.ScheduleStart, out var start)
+            || !ScheduleTime.TryParse(_settings.ScheduleEnd, out var end))
         {
             return false;
         }
 
-        var now = DateTime.Now.TimeOfDay;
-        return start <= end
-            ? now >= start && now < end
-            : now >= start || now < end;
+        return ScheduleTime.IsActive(DateTime.Now.TimeOfDay, start, end);
     }
 
     public async Task<bool> CheckForUpdatesAsync(bool manual = false)
@@ -470,14 +503,6 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
             return false;
         }
-    }
-
-    private static bool TryParseTime(string? text, out TimeSpan time)
-    {
-        var formats = new[] { @"h\:mm", @"hh\:mm", @"h\:mm\:ss", @"hh\:mm\:ss" };
-        return TimeSpan.TryParseExact(text?.Trim(), formats, CultureInfo.InvariantCulture, out time)
-            && time >= TimeSpan.Zero
-            && time < TimeSpan.FromDays(1);
     }
 
     private async Task RefreshAsync()
@@ -753,6 +778,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
+
 
 
 

@@ -38,6 +38,10 @@ public sealed class MonitorViewModel : INotifyPropertyChanged
     public bool IsPrimary => Device.IsPrimary;
     public bool UsesSoftwareDim => !Device.Supported;
 
+    public bool HasAdvancedControls => Device.Supported
+        && Device.Backend == BrightnessBackend.Ddc
+        && (Device.SupportsContrast || Device.SupportsColorPreset || Device.SupportsInputSource);
+
     public string Title => $"Display {Number}";
 
     public string Subtitle

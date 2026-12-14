@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
@@ -294,6 +295,26 @@ public partial class MainWindow : Window
         _viewModel.SetStatus("Settings changes discarded.");
     }
 
+    private void OnDiagnosticsExportClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var path = CrashLogger.ExportBundle(_viewModel.BuildDiagnosticsReport());
+            _viewModel.SetStatus($"Diagnostics exported: {path}");
+
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = $"/select,\"{path}\"",
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            ValidationText.Text = "Export failed: " + ex.Message;
+        }
+    }
+
     private void OnDiagnosticsCopyClick(object sender, RoutedEventArgs e)
     {
         try
@@ -357,6 +378,12 @@ public partial class MainWindow : Window
         if (command.Equals("quick", StringComparison.OrdinalIgnoreCase))
         {
             ShowQuickControls();
+            return "OK";
+        }
+
+        if (command.Equals("smoke-test", StringComparison.OrdinalIgnoreCase))
+        {
+            Dispatcher.BeginInvoke(new Action(() => Application.Current?.Shutdown(0)), DispatcherPriority.ApplicationIdle);
             return "OK";
         }
 
@@ -478,6 +505,7 @@ public partial class MainWindow : Window
         NativeMethods.DwmSetWindowAttribute(handle, 36, ref text, sizeof(int));
     }
 }
+
 
 
 

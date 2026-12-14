@@ -25,6 +25,8 @@ public static class CommandParser
                 return "show";
             case "quick":
                 return "quick";
+            case "smoke-test":
+                return "smoke-test";
             case "preset":
                 return args.Length > 1
                     ? "preset:" + string.Join(" ", args.Skip(1)).Trim()
@@ -69,6 +71,8 @@ public static class CommandParser
                 return "show";
             case "quick":
                 return "quick";
+            case "smoke-test":
+                return "smoke-test";
             case "set":
             case "master":
                 var value = query.GetValueOrDefault("value")
@@ -169,4 +173,5 @@ public static class CommandParser
 
     private static string Normalize(string value) => value.TrimStart('-', '/').ToLowerInvariant();
 }
+
 

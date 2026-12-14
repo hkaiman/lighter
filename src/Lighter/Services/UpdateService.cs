@@ -196,10 +196,20 @@ if exist "%TARGET%" move /Y "%TARGET%" "%TARGET%.old" >NUL
 copy /Y "%SOURCE%" "%TARGET%" >NUL
 if errorlevel 1 (
     if exist "%TARGET%.old" move /Y "%TARGET%.old" "%TARGET%" >NUL
+    start "" "%TARGET%"
+    del /F /Q "%~f0" >NUL
+    exit /b 1
+)
+start "" "%TARGET%"
+timeout /t 8 /nobreak >NUL
+tasklist /FI "IMAGENAME eq Lighter.exe" 2>NUL | find /I "Lighter.exe" >NUL
+if errorlevel 1 (
+    taskkill /F /IM Lighter.exe >NUL 2>&1
+    if exist "%TARGET%.old" move /Y "%TARGET%.old" "%TARGET%" >NUL
+    start "" "%TARGET%"
 ) else (
     if exist "%TARGET%.old" del /F /Q "%TARGET%.old" >NUL
 )
-start "" "%TARGET%"
 del /F /Q "%~f0" >NUL
 """;
 
@@ -226,4 +236,5 @@ del /F /Q "%~f0" >NUL
 
     private static string EscapeForBatch(string path) => path.Replace("%", "%%");
 }
+
 

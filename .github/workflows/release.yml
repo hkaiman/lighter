@@ -55,6 +55,13 @@ jobs:
       - name: Test
         run: dotnet test Lighter.sln -c Release
 
+      - name: UI smoke test
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist\Lighter.exe" -ArgumentList "--smoke-test" -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "UI smoke test timed out" }
+          if ($p.ExitCode -ne 0) { throw "UI smoke test failed with exit code $($p.ExitCode)" }
+
       - name: Sign portable executable
         if: env.SIGNING_PFX_BASE64 != '' && env.SIGNING_PFX_PASSWORD != ''
         shell: pwsh
@@ -98,6 +105,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Signing the installer failed" }
           Remove-Item $pfx -Force
 
+      - name: Create installer checksum
+        shell: pwsh
+        run: |
+          $installer = "dist\installer\Lighter-Setup-${{ steps.version.outputs.version }}.exe"
+          $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content "$installer.sha256" $hash -NoNewline
+
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
@@ -107,5 +121,7 @@ jobs:
             dist/Lighter.exe
             dist/Lighter.exe.sha256
             dist/installer/Lighter-Setup-${{ steps.version.outputs.version }}.exe
+            dist/installer/Lighter-Setup-${{ steps.version.outputs.version }}.exe.sha256
           generate_release_notes: true
+
 

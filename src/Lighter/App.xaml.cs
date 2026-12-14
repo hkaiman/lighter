@@ -1,5 +1,6 @@
 ﻿using System.Threading;
 using System.Windows;
+using System.Windows.Threading;
 using Lighter.Services;
 
 namespace Lighter;
@@ -11,6 +12,7 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        CrashLogger.Initialize();
         var command = CommandParser.Parse(e.Args);
 
         if (string.Equals(command, "register-uri", StringComparison.Ordinal))
@@ -32,6 +34,12 @@ public partial class App : Application
 
         if (!createdNew)
         {
+            if (string.Equals(command, "smoke-test", StringComparison.Ordinal))
+            {
+                Shutdown(2);
+                return;
+            }
+
             if (!IpcClient.TrySend(command ?? "show", 3000, out _))
             {
                 SingleInstanceActivator.Activate();
@@ -50,10 +58,25 @@ public partial class App : Application
         var window = new MainWindow(command);
         MainWindow = window;
         window.Show();
+
+        if (string.Equals(command, "smoke-test", StringComparison.Ordinal))
+        {
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                CrashLogger.Log("Smoke", new TimeoutException("The UI smoke test timed out."));
+                Shutdown(1);
+            };
+            timer.Start();
+        }
     }
 
-    private static void OnDispatcherUnhandledException(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
-        => GammaService.RecoverFromPreviousSession();
+    private static void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        CrashLogger.Log("Dispatcher", e.Exception);
+        GammaService.RecoverFromPreviousSession();
+    }
 
     private static void OnUnhandledException(object sender, UnhandledExceptionEventArgs e)
         => GammaService.RecoverFromPreviousSession();
@@ -80,4 +103,5 @@ public partial class App : Application
         base.OnExit(e);
     }
 }
+
 

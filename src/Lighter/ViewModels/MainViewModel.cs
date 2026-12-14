@@ -940,6 +940,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         report.AppendLine($"Runtime: {RuntimeInformation.FrameworkDescription}");
         report.AppendLine($"Process: {Environment.ProcessPath}");
         report.AppendLine($"Settings: {SettingsStore.Location}");
+        report.AppendLine($"Logs: {CrashLogger.LogDirectory}");
         report.AppendLine($"Start with Windows: {StartWithWindows}");
         report.AppendLine($"Tray: close={CloseToTray}, minimize={MinimizeToTray}");
         report.AppendLine($"Hotkeys: {_hotkeyMasterUp.Display} (up), {_hotkeyMasterDown.Display} (down), {_hotkeyToggleWindow.Display} (show/hide)");
@@ -991,6 +992,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
+
 
 
 

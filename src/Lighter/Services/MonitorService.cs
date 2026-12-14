@@ -1,4 +1,5 @@
 ﻿using System.Runtime.InteropServices;
+using System.Threading;
 using Lighter.Models;
 
 namespace Lighter.Services;
@@ -116,7 +117,7 @@ public sealed class MonitorService : IDisposable
 
             var clamped = Math.Clamp(percent, 0, 100);
             var value = (uint)Math.Round(device.ContrastMaximum * (clamped / 100.0));
-            var ok = NativeMethods.SetVCPFeature(device.Handle, VcpContrast, value);
+            var ok = SetVcpWithRetry(device.Handle, VcpContrast, value);
             if (ok)
             {
                 device.Contrast = (int)value;
@@ -135,7 +136,7 @@ public sealed class MonitorService : IDisposable
                 return false;
             }
 
-            var ok = NativeMethods.SetVCPFeature(device.Handle, VcpColorPreset, (uint)value);
+            var ok = SetVcpWithRetry(device.Handle, VcpColorPreset, (uint)value);
             if (ok)
             {
                 device.ColorPreset = value;
@@ -154,7 +155,7 @@ public sealed class MonitorService : IDisposable
                 return false;
             }
 
-            var ok = NativeMethods.SetVCPFeature(device.Handle, VcpInputSource, (uint)value);
+            var ok = SetVcpWithRetry(device.Handle, VcpInputSource, (uint)value);
             if (ok)
             {
                 device.InputSource = value;
@@ -314,6 +315,37 @@ public sealed class MonitorService : IDisposable
         }
     }
 
+    private static bool SetBrightnessWithRetry(IntPtr handle, uint value)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            if (NativeMethods.SetMonitorBrightness(handle, value)
+                || NativeMethods.SetVCPFeature(handle, NativeMethods.VcpBrightness, value))
+            {
+                return true;
+            }
+
+            Thread.Sleep(40);
+        }
+
+        return false;
+    }
+
+    private static bool SetVcpWithRetry(IntPtr handle, byte code, uint value)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            if (NativeMethods.SetVCPFeature(handle, code, value))
+            {
+                return true;
+            }
+
+            Thread.Sleep(40);
+        }
+
+        return false;
+    }
+
     private static bool TryGetVcp(IntPtr handle, byte code, out uint current, out uint maximum)
     {
         if (NativeMethods.GetVCPFeatureAndVCPFeatureReply(handle, code, out _, out current, out maximum)
@@ -424,6 +456,7 @@ public sealed class MonitorService : IDisposable
         }
     }
 }
+
 
 
 

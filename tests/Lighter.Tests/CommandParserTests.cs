@@ -7,6 +7,7 @@ public sealed class CommandParserTests
     [Theory]
     [InlineData("--show", "show")]
     [InlineData("--quick", "quick")]
+    [InlineData("--smoke-test", "smoke-test")]
     [InlineData("--set all 40", "set-all:40")]
     [InlineData("--set 2 35", "set-display:2:35")]
     [InlineData("--set 2:35", "set-display:2:35")]
@@ -40,4 +41,5 @@ public sealed class CommandParserTests
         Assert.Equal(expected, CommandParser.ParseUri(uri));
     }
 }
+
 

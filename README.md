@@ -31,7 +31,8 @@ brighten everything at once.
 - **Start minimized** to the tray, with a matching installer option.
 - **Advanced DDC/CI controls** on supported monitors: contrast, color preset, and input source.
 - **Per-display schedules** — multiple time windows, each targeting all displays or a single display.
-- **Diagnostics** report with per-display backend and DDC/CI error details.
+- **Diagnostics** report with per-display backend and DDC/CI error details, plus an exportable diagnostics zip with settings and crash logs.
+- **DDC/CI retries** for flaky writes, and **update rollback** if a new build fails to start.
 - **Built-in updater** with SHA-256 checksum verification and Authenticode publisher checks.
 - **Automated tests** for hotkeys, schedules, brightness mapping, gamma ramps, and update trust.
 - Automatic re-scan when a display is connected or disconnected.
@@ -122,8 +123,23 @@ update in place and restart automatically.
 dotnet test Lighter.sln -c Release
 ```
 
-The tests cover hotkey parsing, schedule windows, and brightness mapping. They run in CI on
-every push.
+The tests cover hotkeys, schedules, brightness mapping, gamma ramps, CLI/URI parsing, and update
+trust. They run in CI on every push.
+
+A UI smoke test starts the published app, loads the window, and exits:
+
+```powershell
+.\scripts\smoke-test.ps1
+```
+
+## Hardening
+
+- Crash logs live in `%LOCALAPPDATA%\Lighter\logs`; the Diagnostics page can export a zip with
+  the report, settings, and logs.
+- DDC/CI writes retry automatically before falling back.
+- The updater rolls back to the previous executable if the new build does not stay running.
+- The manual hardware validation checklist is in
+  [docs/hardware-testing.md](docs/hardware-testing.md).
 
 ## Code signing
 

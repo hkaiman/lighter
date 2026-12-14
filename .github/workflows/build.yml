@@ -27,9 +27,17 @@ jobs:
       - name: Publish
         run: dotnet publish src/Lighter/Lighter.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o dist
 
+      - name: UI smoke test
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist\Lighter.exe" -ArgumentList "--smoke-test" -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "UI smoke test timed out" }
+          if ($p.ExitCode -ne 0) { throw "UI smoke test failed with exit code $($p.ExitCode)" }
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: Lighter-win-x64
           path: dist
+
 

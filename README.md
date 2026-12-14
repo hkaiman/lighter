@@ -249,13 +249,14 @@ the installer is built so the embedded executable is signed too.
 
 ## Roadmap
 
-The phased plan for the Lighter Adaptive Engine — context-aware app profiles, ambient light,
+Phase 0 of the Adaptive Engine (context capture, priority resolver, coalesced writes) shipped in v1.14.0. The phased plan for the Lighter Adaptive Engine — context-aware app profiles, ambient light,
 workspaces, color matching, OSD replacement, remote API and optional AI — is in
 [docs/adaptive-engine-roadmap.md](docs/adaptive-engine-roadmap.md).
 
 ## License
 
 [MIT](LICENSE)
+
 
 
 

@@ -19,6 +19,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly MonitorService _service = new();
     private readonly SoftwareDimService _softwareDim = new();
     private readonly GammaService _gamma = new();
+    private readonly ForegroundWatcher _foregroundWatcher;
+    private readonly DisplayWriteQueue<MonitorViewModel> _writeQueue;
+    private ContextSnapshot? _currentContext;
     private readonly DispatcherTimer _displayChangeDebounce;
     private readonly DispatcherTimer _saveDebounce;
     private readonly DispatcherTimer _scheduleTimer;
@@ -57,6 +60,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public MainViewModel()
     {
         _settings = SettingsStore.Load();
+        _writeQueue = new DisplayWriteQueue<MonitorViewModel>(WriteBrightness, ReportFailure);
+        _foregroundWatcher = new ForegroundWatcher();
+        _foregroundWatcher.ForegroundChanged += OnForegroundChanged;
+
         if (_settings.Presets.Count == 0)
         {
             _settings.Presets = BrightnessPreset.CreateDefaults();
@@ -1057,6 +1064,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                     }
                 }
 
+                CancelAllFades();
+                _writeQueue.Reset();
                 _activeSchedules.Clear();
                 Monitors.Clear();
                 foreach (var device in devices)
@@ -1076,6 +1085,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
                 OnPropertyChanged(nameof(HasDisplays));
                 RebuildLayout();
+                _currentContext = ContextService.Capture(Monitors);
 
                 var hardware = devices.Count(d => d.Supported);
                 var software = devices.Count - hardware;
@@ -1145,6 +1155,17 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     private bool ApplyBrightness(MonitorViewModel monitor, int percent)
+    {
+        _writeQueue.Enqueue(monitor, percent);
+        return true;
+    }
+
+    private void OnForegroundChanged(object? sender, IntPtr window)
+    {
+        _currentContext = ContextService.Capture(Monitors);
+    }
+
+    private bool WriteBrightness(MonitorViewModel monitor, int percent)
     {
         if (!monitor.Device.Supported)
         {
@@ -1404,6 +1425,31 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         report.AppendLine($"Presets: {string.Join(", ", Presets.Select(p => $"{p.Name} {p.Percent}%"))}");
         report.AppendLine($"Schedules: {(Schedules.Count == 0 ? "none" : string.Join("; ", Schedules.Select(s => $"{s.TargetName} {s.Start}-{s.End} {s.Percent}%{(s.Enabled ? string.Empty : " (off)")}")))}");
         report.AppendLine($"Software dim overlay active: {IsOverlayActive}");
+        report.AppendLine($"Temporary dim override: {_tempDimUserOverride}");
+
+        var context = _currentContext ?? ContextService.Capture(Monitors);
+        var activeRules = RuleEvaluator.Evaluate(_settings.AdaptiveRules, context);
+        var resolved = StateResolver.Resolve(
+            activeRules,
+            _settings.AdaptiveProfiles,
+            Monitors.Select(monitor => monitor.SettingsKey).ToList());
+
+        report.AppendLine(
+            $"Context: foreground={context.ForegroundProcess ?? "?"} fullscreen={context.IsFullscreen} " +
+            $"onBattery={context.OnBattery} battery={context.BatteryPercent?.ToString() ?? "?"}% " +
+            $"idle={context.IdleTime.TotalSeconds:0}s topology={context.TopologySignature}");
+        report.AppendLine($"Adaptive rules: {_settings.AdaptiveRules.Count} configured, {activeRules.Count} active");
+        report.AppendLine($"Active rules: {(activeRules.Count == 0 ? "none" : string.Join(", ", activeRules.Select(rule => rule.Id)))}");
+
+        foreach (var display in resolved.Displays)
+        {
+            report.AppendLine(
+                $"  Resolved {display.MonitorKey}: brightness={display.Target.Brightness?.ToString() ?? "-"} " +
+                $"warmth={display.Target.Warmth?.ToString() ?? "-"} gamma={display.Target.GammaDimming?.ToString() ?? "-"} " +
+                $"contrast={display.Target.Contrast?.ToString() ?? "-"} " +
+                $"rules={(display.AppliedRuleIds.Count == 0 ? "none" : string.Join(", ", display.AppliedRuleIds))}");
+        }
+
         report.AppendLine();
         report.AppendLine($"Displays ({Monitors.Count}):");
 
@@ -1439,6 +1485,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _scheduleTimer.Stop();
         _automationTimer.Stop();
         Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        _foregroundWatcher.ForegroundChanged -= OnForegroundChanged;
+        _foregroundWatcher.Dispose();
+        _writeQueue.Dispose();
         CancelAllFades();
         RestoreAllActiveSchedules();
 
@@ -1457,6 +1506,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
+
 
 
 

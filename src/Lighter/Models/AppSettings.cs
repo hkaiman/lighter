@@ -14,6 +14,8 @@ public sealed class AppSettings
     public bool IdleDimEnabled { get; set; }
     public int IdleDimMinutes { get; set; } = 5;
     public int IdleDimPercent { get; set; } = 20;
+    public List<AdaptiveRule> AdaptiveRules { get; set; } = new();
+    public Dictionary<string, AdaptiveProfile> AdaptiveProfiles { get; set; } = new();
     public string HotkeyMasterUp { get; set; } = "Ctrl+Alt+Up";
     public string HotkeyMasterDown { get; set; } = "Ctrl+Alt+Down";
     public string HotkeyToggleWindow { get; set; } = "Ctrl+Alt+L";
@@ -26,6 +28,7 @@ public sealed class AppSettings
     public double SunLatitude { get; set; }
     public double SunLongitude { get; set; }
 }
+
 
 
 

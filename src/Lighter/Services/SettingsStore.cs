@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text.Json;
 using Lighter.Models;
 
@@ -29,6 +29,8 @@ public static class SettingsStore
                     settings.MonitorBrightness ??= new Dictionary<string, int>();
                     settings.Presets ??= new List<BrightnessPreset>();
                     settings.Schedules ??= new List<BrightnessSchedule>();
+                    settings.AdaptiveRules ??= new List<AdaptiveRule>();
+                    settings.AdaptiveProfiles ??= new Dictionary<string, AdaptiveProfile>();
 
                     if (settings.Schedules.Count == 0 && settings.ScheduleEnabled)
                     {
@@ -70,3 +72,4 @@ public static class SettingsStore
         }
     }
 }
+

@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Threading;
 using Lighter.Models;
@@ -81,6 +81,7 @@ public sealed class MonitorViewModel : INotifyPropertyChanged
             {
                 _debounce.Stop();
                 _debounce.Start();
+                UserPercentChanged?.Invoke(this, EventArgs.Empty);
             }
         }
     }
@@ -106,8 +107,30 @@ public sealed class MonitorViewModel : INotifyPropertyChanged
 
     public void Stop() => _debounce.Stop();
 
+    public event EventHandler? UserPercentChanged;
+
+    public void ApplyFadeStep(int percent)
+    {
+        var clamped = Math.Clamp(percent, 0, 100);
+        if (Math.Abs(clamped - _percent) < 0.01)
+        {
+            return;
+        }
+
+        _percent = clamped;
+        OnPropertyChanged(nameof(Percent));
+        OnPropertyChanged(nameof(PercentLabel));
+        OnPropertyChanged(nameof(IconOpacity));
+
+        _debounce.Stop();
+        _ = Task.Run(() => _apply(this, clamped));
+    }
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
+
+
+

@@ -1,4 +1,6 @@
 ﻿using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Threading;
 using System.ComponentModel;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -31,8 +33,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _startWithWindows;
     private bool _startMinimized;
     private bool _applyingSchedule;
+    private bool _suppressSaveOnExit;
     private bool _updateAvailable;
     private readonly Dictionary<BrightnessSchedule, ActiveScheduleState> _activeSchedules = new();
+    private readonly Dictionary<MonitorViewModel, CancellationTokenSource> _fades = new();
+    private int _suppressSaveFades;
     private double _globalPercent = 70;
     private string _status = "Ready.";
     private string _latestVersion = string.Empty;
@@ -107,6 +112,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public ObservableCollection<BrightnessPreset> Presets { get; }
 
+    public ObservableCollection<MonitorLayoutItem> LayoutItems { get; } = new();
+
     public RelayCommand RefreshCommand { get; }
 
     public RelayCommand<BrightnessPreset> ApplyPresetCommand { get; }
@@ -125,6 +132,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public bool GammaDimming => _settings.GammaDimming;
 
     public int Warmth => _settings.Warmth;
+
+    public double SunLatitude => _settings.SunLatitude;
+
+    public double SunLongitude => _settings.SunLongitude;
 
     public bool UpdateAvailable
     {
@@ -335,22 +346,30 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         void Apply()
         {
+            var targets = new Dictionary<MonitorViewModel, int>();
+
             if (string.IsNullOrWhiteSpace(preset.TargetKey))
             {
-                GlobalPercent = preset.Percent;
-                return;
+                foreach (var monitor in Monitors)
+                {
+                    targets[monitor] = preset.Percent;
+                }
             }
-
-            var monitor = Monitors.FirstOrDefault(m =>
-                string.Equals(m.SettingsKey, preset.TargetKey, StringComparison.OrdinalIgnoreCase));
-
-            if (monitor is null)
+            else
             {
-                Status = $"Preset \"{preset.Name}\" targets a display that is not connected.";
-                return;
+                var monitor = Monitors.FirstOrDefault(m =>
+                    string.Equals(m.SettingsKey, preset.TargetKey, StringComparison.OrdinalIgnoreCase));
+
+                if (monitor is null)
+                {
+                    Status = $"Preset \"{preset.Name}\" targets a display that is not connected.";
+                    return;
+                }
+
+                targets[monitor] = preset.Percent;
             }
 
-            monitor.Percent = preset.Percent;
+            FadeTo(targets, persist: true);
         }
 
         if (dispatcher is null || dispatcher.CheckAccess())
@@ -361,6 +380,104 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             dispatcher.BeginInvoke(Apply);
         }
+    }
+
+    private void FadeTo(IReadOnlyDictionary<MonitorViewModel, int> targets, bool persist, int durationMs = 350)
+    {
+        if (targets.Count == 0)
+        {
+            return;
+        }
+
+        var cancellation = new CancellationTokenSource();
+
+        foreach (var monitor in targets.Keys)
+        {
+            if (_fades.TryGetValue(monitor, out var previous))
+            {
+                previous.Cancel();
+            }
+
+            _fades[monitor] = cancellation;
+        }
+
+        _ = FadeAsync(targets, cancellation, persist, durationMs);
+    }
+
+    private async Task FadeAsync(
+        IReadOnlyDictionary<MonitorViewModel, int> targets,
+        CancellationTokenSource cancellation,
+        bool persist,
+        int durationMs)
+    {
+        var starts = targets.Keys.ToDictionary(m => m, m => m.Percent);
+
+        if (!persist)
+        {
+            _suppressSaveFades++;
+        }
+
+        try
+        {
+            var stopwatch = Stopwatch.StartNew();
+
+            while (stopwatch.ElapsedMilliseconds < durationMs)
+            {
+                if (cancellation.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                var progress = Math.Clamp(stopwatch.ElapsedMilliseconds / (double)durationMs, 0, 1);
+                var eased = progress * progress * (3 - 2 * progress);
+
+                foreach (var pair in targets)
+                {
+                    var from = starts[pair.Key];
+                    var value = (int)Math.Round(from + (pair.Value - from) * eased);
+                    pair.Key.ApplyFadeStep(value);
+                }
+
+                await Task.Delay(45);
+            }
+
+            if (cancellation.IsCancellationRequested)
+            {
+                return;
+            }
+
+            foreach (var pair in targets)
+            {
+                pair.Key.ApplyFadeStep(pair.Value);
+            }
+        }
+        finally
+        {
+            if (!persist)
+            {
+                _suppressSaveFades--;
+            }
+
+            foreach (var monitor in targets.Keys)
+            {
+                if (_fades.TryGetValue(monitor, out var current) && ReferenceEquals(current, cancellation))
+                {
+                    _fades.Remove(monitor);
+                }
+            }
+
+            cancellation.Dispose();
+        }
+    }
+
+    private void CancelAllFades()
+    {
+        foreach (var cancellation in _fades.Values.Distinct())
+        {
+            cancellation.Cancel();
+        }
+
+        _fades.Clear();
     }
 
     public void SetAllBrightness(int percent) => GlobalPercent = Math.Clamp(percent, 0, 100);
@@ -448,12 +565,41 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public void SetStatus(string message) => Status = message;
 
+    public void RestartWithImportedSettings()
+    {
+        _suppressSaveOnExit = true;
+
+        try
+        {
+            var executable = Environment.ProcessPath;
+            if (!string.IsNullOrWhiteSpace(executable))
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "cmd.exe",
+                    Arguments = $"/c timeout /t 3 /nobreak >nul & start \"\" \"{executable}\"",
+                    CreateNoWindow = true,
+                    UseShellExecute = false,
+                    WindowStyle = ProcessWindowStyle.Hidden
+                });
+            }
+        }
+        catch
+        {
+            // restart is best-effort; the imported file is already in place
+        }
+
+        Application.Current?.Shutdown();
+    }
+
     public void ApplySettings(
         IReadOnlyList<BrightnessPreset> presets,
         HotkeyGesture masterUp,
         HotkeyGesture masterDown,
         HotkeyGesture toggleWindow,
         IReadOnlyList<BrightnessSchedule> schedules,
+        double sunLatitude,
+        double sunLongitude,
         bool gammaDimming,
         int warmth,
         bool startMinimized)
@@ -480,6 +626,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _settings.HotkeyToggleWindow = _hotkeyToggleWindow.IsEmpty ? "None" : _hotkeyToggleWindow.Display;
         OnPropertyChanged(nameof(HotkeySummary));
 
+        _settings.SunLatitude = sunLatitude;
+        _settings.SunLongitude = sunLongitude;
         _settings.GammaDimming = gammaDimming;
         _settings.Warmth = Math.Clamp(warmth, 0, 100);
         _settings.StartMinimized = startMinimized;
@@ -511,6 +659,57 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         HotkeysChanged?.Invoke(this, EventArgs.Empty);
         Status = "Settings saved.";
+    }
+
+    private void RebuildLayout()
+    {
+        LayoutItems.Clear();
+
+        var active = Monitors
+            .Where(m => m.Device.Width > 0 && m.Device.Height > 0)
+            .ToList();
+
+        if (active.Count == 0)
+        {
+            return;
+        }
+
+        var minX = active.Min(m => m.Device.Left);
+        var minY = active.Min(m => m.Device.Top);
+        var maxX = active.Max(m => m.Device.Left + m.Device.Width);
+        var maxY = active.Max(m => m.Device.Top + m.Device.Height);
+        var width = maxX - minX;
+        var height = maxY - minY;
+
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
+
+        const double canvasWidth = 640;
+        const double canvasHeight = 110;
+        const double padding = 8;
+        var scale = Math.Min((canvasWidth - padding * 2) / width, (canvasHeight - padding * 2) / height);
+        var usedWidth = width * scale;
+        var usedHeight = height * scale;
+        var offsetX = (canvasWidth - usedWidth) / 2;
+        var offsetY = (canvasHeight - usedHeight) / 2;
+
+        foreach (var monitor in active)
+        {
+            var itemWidth = Math.Max(26, monitor.Device.Width * scale);
+            var itemHeight = Math.Max(18, monitor.Device.Height * scale);
+
+            LayoutItems.Add(new MonitorLayoutItem
+            {
+                Label = monitor.Number.ToString(),
+                X = offsetX + (monitor.Device.Left - minX) * scale,
+                Y = offsetY + (monitor.Device.Top - minY) * scale,
+                Width = itemWidth,
+                Height = itemHeight,
+                IsPrimary = monitor.IsPrimary
+            });
+        }
     }
 
     private void ApplyGammaForAll()
@@ -561,10 +760,54 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    private static bool IsScheduleActive(BrightnessSchedule schedule, TimeSpan now)
-        => ScheduleTime.TryParse(schedule.Start, out var start)
-           && ScheduleTime.TryParse(schedule.End, out var end)
-           && ScheduleTime.IsActive(now, start, end);
+    private bool IsScheduleActive(BrightnessSchedule schedule, TimeSpan now)
+    {
+        return TryGetScheduleWindow(schedule, DateTime.Today, out var start, out var end)
+            && ScheduleTime.IsActive(now, start, end);
+    }
+
+    private bool TryGetScheduleWindow(BrightnessSchedule schedule, DateTime date, out TimeSpan start, out TimeSpan end)
+    {
+        start = default;
+        end = default;
+
+        if (schedule.Solar)
+        {
+            if (_settings.SunLatitude == 0 && _settings.SunLongitude == 0)
+            {
+                return false;
+            }
+
+            if (!SolarCalculator.TryGetSunTimes(
+                    date,
+                    _settings.SunLatitude,
+                    _settings.SunLongitude,
+                    out var sunriseUtc,
+                    out var sunsetUtc))
+            {
+                return false;
+            }
+
+            var offset = TimeZoneInfo.Local.GetUtcOffset(date.Date.AddHours(12));
+            start = NormalizeLocal(sunsetUtc + offset);
+            end = NormalizeLocal(sunriseUtc + offset);
+            return true;
+        }
+
+        return ScheduleTime.TryParse(schedule.Start, out start)
+            && ScheduleTime.TryParse(schedule.End, out end);
+    }
+
+    private static TimeSpan NormalizeLocal(TimeSpan time)
+    {
+        var hours = time.TotalHours % 24;
+        if (hours < 0)
+        {
+            hours += 24;
+        }
+
+        return TimeSpan.FromHours(hours);
+    }
 
     private IEnumerable<MonitorViewModel> GetScheduleTargets(BrightnessSchedule schedule)
     {
@@ -602,18 +845,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
 
-        _applyingSchedule = true;
-        try
-        {
-            foreach (var target in targets)
-            {
-                target.Percent = schedule.Percent;
-            }
-        }
-        finally
-        {
-            _applyingSchedule = false;
-        }
+        FadeTo(targets.ToDictionary(m => m, _ => schedule.Percent), persist: false);
 
         state.AppliedPercent = schedule.Percent;
         Status = $"Scheduled dimming active for {schedule.TargetName} ({schedule.Percent}%).";
@@ -621,6 +853,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private void RestoreSchedule(KeyValuePair<BrightnessSchedule, ActiveScheduleState> pair)
     {
+        foreach (var monitor in pair.Value.Restore.Keys)
+        {
+            if (_fades.TryGetValue(monitor, out var cancellation))
+            {
+                cancellation.Cancel();
+                _fades.Remove(monitor);
+            }
+        }
+
         _applyingSchedule = true;
         try
         {
@@ -729,6 +970,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 {
                     existing.Stop();
                     existing.PropertyChanged -= OnMonitorPropertyChanged;
+                    existing.UserPercentChanged -= OnMonitorUserPercentChanged;
                 }
 
                 _softwareDim.Reset();
@@ -753,6 +995,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 {
                     var monitor = new MonitorViewModel(device, keys[device], ApplyBrightness, ReportFailure);
                     monitor.PropertyChanged += OnMonitorPropertyChanged;
+                    monitor.UserPercentChanged += OnMonitorUserPercentChanged;
                     Monitors.Add(monitor);
                 }
 
@@ -764,6 +1007,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 }
 
                 OnPropertyChanged(nameof(HasDisplays));
+                RebuildLayout();
 
                 var hardware = devices.Count(d => d.Supported);
                 var software = devices.Count - hardware;
@@ -909,6 +1153,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    private void OnMonitorUserPercentChanged(object? sender, EventArgs e)
+    {
+        if (sender is MonitorViewModel monitor && _fades.TryGetValue(monitor, out var cancellation))
+        {
+            cancellation.Cancel();
+            _fades.Remove(monitor);
+        }
+    }
+
     private void ScheduleSave()
     {
         _saveDebounce.Stop();
@@ -981,7 +1234,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _saveDebounce.Stop();
         _scheduleTimer.Stop();
         RestoreAllActiveSchedules();
-        SaveNow();
+
+        if (!_suppressSaveOnExit)
+        {
+            SaveNow();
+        }
+
         _gamma.Dispose();
         _softwareDim.Dispose();
         _service.Dispose();
@@ -992,6 +1250,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
+
+
+
+
+
+
 
 
 

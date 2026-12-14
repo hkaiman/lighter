@@ -1,4 +1,6 @@
 ﻿using System.Collections.ObjectModel;
+using System.Globalization;
+using System.IO;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -28,6 +30,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private bool _closeToTray;
     private bool _minimizeToTray;
     private bool _uriLinksRegistered;
+    private string _sunLatitudeText = "0";
+    private string _sunLongitudeText = "0";
     private string _validationMessage = string.Empty;
     private string _updateStatus = string.Empty;
     private bool _isChecking;
@@ -50,6 +54,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _closeToTray = main.CloseToTray;
         _minimizeToTray = main.MinimizeToTray;
         _uriLinksRegistered = UriRegistration.IsRegistered;
+        _sunLatitudeText = main.SunLatitude.ToString("0.###", CultureInfo.InvariantCulture);
+        _sunLongitudeText = main.SunLongitude.ToString("0.###", CultureInfo.InvariantCulture);
 
         AddPresetCommand = new RelayCommand(() =>
         {
@@ -242,6 +248,46 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
     public string CurrentVersionText => $"Version {UpdateService.CurrentVersion.ToString(3)}";
 
+    public string SettingsPath => SettingsStore.Location;
+
+    public string SunLatitudeText
+    {
+        get => _sunLatitudeText;
+        set
+        {
+            if (_sunLatitudeText == value)
+            {
+                return;
+            }
+
+            _sunLatitudeText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string SunLongitudeText
+    {
+        get => _sunLongitudeText;
+        set
+        {
+            if (_sunLongitudeText == value)
+            {
+                return;
+            }
+
+            _sunLongitudeText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public void SaveNow() => _main.SaveNow();
+
+    public void ImportAndRestart(string sourcePath)
+    {
+        File.Copy(sourcePath, SettingsStore.Location, overwrite: true);
+        _main.RestartWithImportedSettings();
+    }
+
     public string MasterUpText => _masterUp.Display;
 
     public string MasterDownText => _masterDown.Display;
@@ -432,13 +478,28 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             return false;
         }
 
-        foreach (var schedule in Schedules.Where(s => s.Enabled))
+        foreach (var schedule in Schedules.Where(s => s.Enabled && !s.Solar))
         {
             if (!IsValidTime(schedule.Start) || !IsValidTime(schedule.End))
             {
                 error = "Schedule times must use 24-hour HH:mm.";
                 return false;
             }
+        }
+
+        if (!double.TryParse(SunLatitudeText, NumberStyles.Float, CultureInfo.InvariantCulture, out var latitude)
+            || !double.TryParse(SunLongitudeText, NumberStyles.Float, CultureInfo.InvariantCulture, out var longitude)
+            || latitude < -90 || latitude > 90
+            || longitude < -180 || longitude > 180)
+        {
+            error = "Latitude and longitude must be decimal degrees (lat -90..90, lon -180..180).";
+            return false;
+        }
+
+        if (Schedules.Any(s => s.Enabled && s.Solar) && latitude == 0 && longitude == 0)
+        {
+            error = "Set latitude and longitude for sunset/sunrise schedules.";
+            return false;
         }
 
         _main.StartWithWindows = StartWithWindows;
@@ -460,6 +521,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             _masterDown,
             _toggleWindow,
             Schedules,
+            latitude,
+            longitude,
             GammaDimming,
             (int)Math.Round(Warmth),
             StartMinimized);
@@ -548,6 +611,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
+
+
 
 
 

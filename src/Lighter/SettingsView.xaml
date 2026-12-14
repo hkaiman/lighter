@@ -64,7 +64,7 @@
                                         </Grid>
                                         <Button Grid.Column="2"
                                                 Content="{Binding TargetName}"
-                                                Command="{Binding DataContext.CyclePresetTargetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                Command="{Binding DataContext.CyclePresetTargetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}"
                                                 AutomationProperties.Name="Preset target"
                                                 ToolTip="Click to switch between all displays and a single display."
@@ -74,7 +74,7 @@
                                                 Margin="0,0,8,0" />
                                         <Button Grid.Column="3"
                                                 Content="Remove"
-                                                Command="{Binding DataContext.RemovePresetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                Command="{Binding DataContext.RemovePresetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}"
                                                 Style="{StaticResource GhostButton}"
                                                 Padding="10,4"
@@ -224,6 +224,29 @@
                                    Margin="0,4,0,10"
                                    TextWrapping="Wrap" />
 
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <TextBlock Text="Latitude"
+                                       VerticalAlignment="Center"
+                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBox Width="72"
+                                     AutomationProperties.Name="Sun latitude"
+                                     Text="{Binding SunLatitudeText, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource SettingsTextBox}"
+                                     Margin="8,0,16,0" />
+                            <TextBlock Text="Longitude"
+                                       VerticalAlignment="Center"
+                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBox Width="72"
+                                     AutomationProperties.Name="Sun longitude"
+                                     Text="{Binding SunLongitudeText, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource SettingsTextBox}"
+                                     Margin="8,0,0,0" />
+                        </StackPanel>
+                        <TextBlock Text="Decimal degrees, used by sunset → sunrise schedules."
+                                   FontSize="10.5"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Margin="0,0,0,10" />
+
                         <Grid Margin="0,0,0,4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="24" />
@@ -254,6 +277,10 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
                                         <CheckBox Grid.Column="0"
                                                   IsChecked="{Binding Enabled}"
                                                   AutomationProperties.Name="Schedule enabled"
@@ -262,6 +289,7 @@
                                                   VerticalAlignment="Center" />
                                         <TextBox Grid.Column="1"
                                                  Text="{Binding Start, UpdateSourceTrigger=PropertyChanged}"
+                                                 IsEnabled="{Binding FixedTimesEnabled}"
                                                  AutomationProperties.Name="Schedule start time"
                                                  Style="{StaticResource SettingsTextBox}"
                                                  Margin="0,0,4,0" />
@@ -273,6 +301,7 @@
                                                    VerticalAlignment="Center" />
                                         <TextBox Grid.Column="3"
                                                  Text="{Binding End, UpdateSourceTrigger=PropertyChanged}"
+                                                 IsEnabled="{Binding FixedTimesEnabled}"
                                                  AutomationProperties.Name="Schedule end time"
                                                  Style="{StaticResource SettingsTextBox}"
                                                  Margin="4,0,8,0" />
@@ -292,7 +321,7 @@
                                         </Grid>
                                         <Button Grid.Column="5"
                                                 Content="{Binding TargetName}"
-                                                Command="{Binding DataContext.CycleScheduleTargetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                Command="{Binding DataContext.CycleScheduleTargetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}"
                                                 AutomationProperties.Name="Schedule target"
                                                 ToolTip="Click to switch between all displays and a single display."
@@ -302,11 +331,18 @@
                                                 Margin="0,0,8,0" />
                                         <Button Grid.Column="6"
                                                 Content="Remove"
-                                                Command="{Binding DataContext.RemoveScheduleCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                Command="{Binding DataContext.RemoveScheduleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}"
                                                 Style="{StaticResource GhostButton}"
                                                 Padding="10,4"
                                                 FontSize="11" />
+                                        <CheckBox Grid.Row="1"
+                                                  Grid.ColumnSpan="7"
+                                                  Content="Use sunset → sunrise (uses the location above)"
+                                                  AutomationProperties.Name="Use sunrise sunset"
+                                                  IsChecked="{Binding Solar}"
+                                                  Style="{StaticResource LighterCheckBox}"
+                                                  Margin="30,6,0,0" />
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -440,4 +476,7 @@
                 </Border>
             </StackPanel>
         </ScrollViewer></UserControl>
+
+
+
 

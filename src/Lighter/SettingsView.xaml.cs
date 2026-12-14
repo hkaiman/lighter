@@ -1,8 +1,11 @@
+﻿using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Lighter.Models;
 using Lighter.ViewModels;
+using Microsoft.Win32;
 
 namespace Lighter;
 
@@ -119,6 +122,73 @@ public partial class SettingsView : UserControl
 
     private void OnOpenReleasePage(object sender, RoutedEventArgs e) => ViewModel?.OpenReleasePage();
 
+    private void OnExportSettings(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        if (!viewModel.TrySave(out var error))
+        {
+            MessageBox.Show(error, "Lighter", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        viewModel.SaveNow();
+
+        var dialog = new SaveFileDialog
+        {
+            FileName = "lighter-settings.json",
+            Filter = "JSON files (*.json)|*.json",
+            DefaultExt = ".json"
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        try
+        {
+            File.Copy(viewModel.SettingsPath, dialog.FileName, overwrite: true);
+            MessageBox.Show("Settings exported.", "Lighter", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Could not export settings: " + ex.Message, "Lighter", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void OnImportSettings(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        var dialog = new OpenFileDialog
+        {
+            Filter = "JSON files (*.json)|*.json",
+            DefaultExt = ".json"
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(dialog.FileName));
+            viewModel.ImportAndRestart(dialog.FileName);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Could not import settings: " + ex.Message, "Lighter", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     public void BringSectionIntoView(string section)
     {
         FrameworkElement? target = section switch
@@ -148,3 +218,5 @@ public partial class SettingsView : UserControl
         _ => "show/hide"
     };
 }
+
+

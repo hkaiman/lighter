@@ -17,7 +17,10 @@ public sealed class AppSettings
     public int SchedulePercent { get; set; } = 25;
     public bool GammaDimming { get; set; }
     public int Warmth { get; set; }
+    public double SunLatitude { get; set; }
+    public double SunLongitude { get; set; }
 }
+
 
 
 

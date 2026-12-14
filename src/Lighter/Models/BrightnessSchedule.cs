@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
 namespace Lighter.Models;
@@ -9,6 +9,7 @@ public sealed class BrightnessSchedule : INotifyPropertyChanged
     private string _start = "22:00";
     private string _end = "07:00";
     private int _percent = 25;
+    private bool _solar;
     private string _targetKey = string.Empty;
     private string _targetName = "All displays";
 
@@ -73,6 +74,24 @@ public sealed class BrightnessSchedule : INotifyPropertyChanged
         }
     }
 
+    public bool Solar
+    {
+        get => _solar;
+        set
+        {
+            if (_solar == value)
+            {
+                return;
+            }
+
+            _solar = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(FixedTimesEnabled));
+        }
+    }
+
+    public bool FixedTimesEnabled => !_solar;
+
     public string TargetKey
     {
         get => _targetKey;
@@ -109,6 +128,7 @@ public sealed class BrightnessSchedule : INotifyPropertyChanged
         Start = Start,
         End = End,
         Percent = Percent,
+        Solar = Solar,
         TargetKey = TargetKey,
         TargetName = TargetName
     };
@@ -120,3 +140,4 @@ public sealed class BrightnessSchedule : INotifyPropertyChanged
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
+

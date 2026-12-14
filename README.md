@@ -19,7 +19,8 @@ brighten everything at once.
 - Laptop internal panels are controlled through **WMI** when DDC/CI is unavailable.
 - A master **All displays** slider that follows the supported monitors.
 - Automatic re-scan when a display is connected or disconnected.
-- Clean, dark WPF interface with no background services or tray clutter.
+- A notification-area icon: double-click to show the window, right-click to exit.
+- Clean, dark WPF interface with no background services or separate processes.
 
 ## Requirements
 

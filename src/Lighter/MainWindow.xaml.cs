@@ -9,12 +9,14 @@ public partial class MainWindow : Window
 {
     private const int WmDisplayChange = 0x007E;
     private readonly MainViewModel _viewModel;
+    private readonly TrayIconService _trayIcon;
     private HwndSource? _source;
 
     public MainWindow()
     {
         InitializeComponent();
         _viewModel = new MainViewModel();
+        _trayIcon = new TrayIconService(this);
         DataContext = _viewModel;
 
         SourceInitialized += OnSourceInitialized;
@@ -37,6 +39,7 @@ public partial class MainWindow : Window
     private void OnClosed(object? sender, EventArgs e)
     {
         _source?.RemoveHook(WndProc);
+        _trayIcon.Dispose();
         _viewModel.Dispose();
     }
 

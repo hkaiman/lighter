@@ -399,6 +399,49 @@
                     </StackPanel>
                 </Border>
 
+                <Border x:Name="AutomationSection" Padding="16"
+                        CornerRadius="12"
+                        Background="{StaticResource SurfaceBrush}"
+                        BorderBrush="{StaticResource StrokeBrush}"
+                        BorderThickness="1"
+                        Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="Automation"
+                                   FontSize="14"
+                                   FontWeight="SemiBold" />
+                        <TextBlock Text="Automatic brightness changes based on power state."
+                                   FontSize="11.5"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Margin="0,4,0,10"
+                                   TextWrapping="Wrap" />
+
+                        <CheckBox Content="Dim while on battery"
+                                  AutomationProperties.Name="Battery dimming"
+                                  IsChecked="{Binding BatteryDimEnabled}"
+                                  Style="{StaticResource LighterCheckBox}" />
+
+                        <Grid Margin="0,12,0,0">
+                            <TextBlock Text="Battery brightness"
+                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock Text="{Binding BatteryDimPercentLabel}"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource AccentBrush}"
+                                       HorizontalAlignment="Right" />
+                        </Grid>
+                        <Slider Margin="0,8,0,0"
+                                AutomationProperties.Name="Battery brightness"
+                                Style="{StaticResource LighterSlider}"
+                                Minimum="0"
+                                Maximum="100"
+                                Value="{Binding BatteryDimPercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Text="Applies while the laptop is on battery and restores on AC. Active schedules take precedence."
+                                   FontSize="10.5"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Margin="0,8,0,0"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
                 <Border x:Name="IntegrationSection" Padding="16"
                         CornerRadius="12"
                         Background="{StaticResource SurfaceBrush}"

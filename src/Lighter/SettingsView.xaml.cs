@@ -197,6 +197,7 @@ public partial class SettingsView : UserControl
             "Hotkeys" => HotkeysSection,
             "Schedules" => SchedulesSection,
             "Color" => ColorSection,
+            "Automation" => AutomationSection,
             "Integration" => IntegrationSection,
             "Updates" => UpdatesSection,
             _ => null
@@ -218,5 +219,6 @@ public partial class SettingsView : UserControl
         _ => "show/hide"
     };
 }
+
 
 

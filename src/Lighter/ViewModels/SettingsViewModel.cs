@@ -32,6 +32,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private bool _uriLinksRegistered;
     private string _sunLatitudeText = "0";
     private string _sunLongitudeText = "0";
+    private bool _batteryDimEnabled;
+    private double _batteryDimPercent;
     private string _validationMessage = string.Empty;
     private string _updateStatus = string.Empty;
     private bool _isChecking;
@@ -56,6 +58,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _uriLinksRegistered = UriRegistration.IsRegistered;
         _sunLatitudeText = main.SunLatitude.ToString("0.###", CultureInfo.InvariantCulture);
         _sunLongitudeText = main.SunLongitude.ToString("0.###", CultureInfo.InvariantCulture);
+        _batteryDimEnabled = main.BatteryDimEnabled;
+        _batteryDimPercent = main.BatteryDimPercent;
 
         AddPresetCommand = new RelayCommand(() =>
         {
@@ -264,6 +268,40 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             OnPropertyChanged();
         }
     }
+
+    public bool BatteryDimEnabled
+    {
+        get => _batteryDimEnabled;
+        set
+        {
+            if (_batteryDimEnabled == value)
+            {
+                return;
+            }
+
+            _batteryDimEnabled = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public double BatteryDimPercent
+    {
+        get => _batteryDimPercent;
+        set
+        {
+            var clamped = Math.Clamp(value, 0, 100);
+            if (Math.Abs(_batteryDimPercent - clamped) < 0.01)
+            {
+                return;
+            }
+
+            _batteryDimPercent = clamped;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(BatteryDimPercentLabel));
+        }
+    }
+
+    public string BatteryDimPercentLabel => $"{Math.Round(_batteryDimPercent):0}%";
 
     public string SunLongitudeText
     {
@@ -525,7 +563,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             longitude,
             GammaDimming,
             (int)Math.Round(Warmth),
-            StartMinimized);
+            StartMinimized,
+            BatteryDimEnabled,
+            (int)Math.Round(BatteryDimPercent));
 
         return true;
     }
@@ -611,6 +651,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
+
 
 
 

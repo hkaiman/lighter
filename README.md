@@ -24,6 +24,8 @@ brighten everything at once.
 - **Warmth / blue-light reduction** using per-display gamma ramps, plus optional gamma-based dimming for displays without hardware brightness.
 - **Remembers** each display's level and restores it on launch.
 - **Layout map** showing how Windows has arranged the displays.
+- **Link display sliders** so per-display changes stay in sync.
+- **Battery-aware dimming** that applies while the laptop runs on battery and restores on AC.
 - **Settings export/import** for backup or moving to another PC.
 - **Reapplies after sleep/wake, hot-plug, and display-mode changes.**
 - **Configurable global hotkeys** for master up/down and show/hide.
@@ -89,7 +91,8 @@ offers an optional "Start Lighter when Windows starts" task and registers `light
 
 Open **Settings** from the sidebar to edit presets (including which display a preset targets),
 record new hotkeys, add per-display and sunrise/sunset schedules, adjust warmth or gamma dimming,
-choose start-minimized and URI registration, export or import settings, and check for updates. The sidebar keeps Displays,
+choose start-minimized and URI registration, configure battery dimming, export or import settings,
+and check for updates. The sidebar keeps Displays,
 settings categories, and Diagnostics on one page; settings are staged until you press **Save**,
 with **Discard** to revert. Settings are applied immediately after saving and stored alongside
 the brightness levels.
@@ -246,4 +249,5 @@ the installer is built so the embedded executable is signed too.
 ## License
 
 [MIT](LICENSE)
+
 

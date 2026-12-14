@@ -16,6 +16,12 @@ permissions:
 env:
   SIGNING_PFX_BASE64: ${{ secrets.SIGNING_PFX_BASE64 }}
   SIGNING_PFX_PASSWORD: ${{ secrets.SIGNING_PFX_PASSWORD }}
+  AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+  AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+  AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+  AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+  AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+  AZURE_SIGNING_PROFILE: ${{ secrets.AZURE_SIGNING_PROFILE }}
 
 jobs:
   release:
@@ -62,6 +68,12 @@ jobs:
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "UI smoke test timed out" }
           if ($p.ExitCode -ne 0) { throw "UI smoke test failed with exit code $($p.ExitCode)" }
 
+      - name: Detect signing provider
+        id: signing
+        shell: pwsh
+        run: |
+          $azure = ($env:AZURE_TENANT_ID -and $env:AZURE_CLIENT_ID -and $env:AZURE_CLIENT_SECRET -and $env:AZURE_SIGNING_ENDPOINT -and $env:AZURE_SIGNING_ACCOUNT -and $env:AZURE_SIGNING_PROFILE)
+          "azure=$azure" >> $env:GITHUB_OUTPUT
       - name: Sign portable executable
         if: env.SIGNING_PFX_BASE64 != '' && env.SIGNING_PFX_PASSWORD != ''
         shell: pwsh
@@ -74,6 +86,29 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Signing the portable executable failed" }
           Remove-Item $pfx -Force
 
+      - name: Sign portable executable (Azure)
+        if: env.SIGNING_PFX_BASE64 == '' && steps.signing.outputs.azure == 'True'
+        uses: azure/artifact-signing-action@v2
+        with:
+          azure-tenant-id: ${{ env.AZURE_TENANT_ID }}
+          azure-client-id: ${{ env.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ env.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ env.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ env.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ env.AZURE_SIGNING_PROFILE }}
+          files: ${{ github.workspace }}\dist\Lighter.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          exclude-workload-identity-credential: true
+          exclude-managed-identity-credential: true
+          exclude-shared-token-cache-credential: true
+          exclude-visual-studio-credential: true
+          exclude-visual-studio-code-credential: true
+          exclude-azure-cli-credential: true
+          exclude-azure-powershell-credential: true
+          exclude-azure-developer-cli-credential: true
+          exclude-interactive-browser-credential: true
       - name: Create checksum
         shell: pwsh
         run: |
@@ -105,6 +140,29 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Signing the installer failed" }
           Remove-Item $pfx -Force
 
+      - name: Sign installer (Azure)
+        if: env.SIGNING_PFX_BASE64 == '' && steps.signing.outputs.azure == 'True'
+        uses: azure/artifact-signing-action@v2
+        with:
+          azure-tenant-id: ${{ env.AZURE_TENANT_ID }}
+          azure-client-id: ${{ env.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ env.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ env.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ env.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ env.AZURE_SIGNING_PROFILE }}
+          files: ${{ github.workspace }}\dist\installer\Lighter-Setup-${{ steps.version.outputs.version }}.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          exclude-workload-identity-credential: true
+          exclude-managed-identity-credential: true
+          exclude-shared-token-cache-credential: true
+          exclude-visual-studio-credential: true
+          exclude-visual-studio-code-credential: true
+          exclude-azure-cli-credential: true
+          exclude-azure-powershell-credential: true
+          exclude-azure-developer-cli-credential: true
+          exclude-interactive-browser-credential: true
       - name: Create installer checksum
         shell: pwsh
         run: |
@@ -123,5 +181,6 @@ jobs:
             dist/installer/Lighter-Setup-${{ steps.version.outputs.version }}.exe
             dist/installer/Lighter-Setup-${{ steps.version.outputs.version }}.exe.sha256
           generate_release_notes: true
+
 
 

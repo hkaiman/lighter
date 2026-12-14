@@ -143,15 +143,30 @@ A UI smoke test starts the published app, loads the window, and exits:
 
 ## Code signing
 
-The release workflow signs `Lighter.exe` and the installer when these repository secrets are
-present:
+The release workflow supports two signing options. If both are configured, the PFX option wins.
 
-- `SIGNING_PFX_BASE64` — base64 of a code-signing `.pfx` file.
-- `SIGNING_PFX_PASSWORD` — its password.
+**Option A: PFX certificate**
 
-Without them the release is published unsigned, so Windows SmartScreen may warn on first run.
-The portable exe is signed before the installer is built, so the embedded executable is signed
-too.
+- `SIGNING_PFX_BASE64` - base64 of a code-signing `.pfx` file.
+- `SIGNING_PFX_PASSWORD` - its password.
+
+**Option B: Azure Artifact Signing** (formerly Trusted Signing)
+
+- `AZURE_TENANT_ID`
+- `AZURE_CLIENT_ID`
+- `AZURE_CLIENT_SECRET`
+- `AZURE_SIGNING_ENDPOINT` - for example `https://eus.codesigning.azure.net/`
+- `AZURE_SIGNING_ACCOUNT` - the Artifact Signing account name.
+- `AZURE_SIGNING_PROFILE` - the certificate profile name.
+
+This uses `azure/artifact-signing-action@v2`. The Azure app registration needs the
+**Artifact Signing Certificate Profile Signer** role on the account. OIDC/federated credentials
+are preferable to a client secret for production. See the
+[Azure Artifact Signing documentation](https://learn.microsoft.com/azure/trusted-signing/).
+
+Without either option the release is published unsigned, so Windows SmartScreen may warn on
+first run. Signing happens before the checksums are generated, and the portable exe is signed
+before the installer is built so the embedded executable is signed too.
 
 ## How it works
 

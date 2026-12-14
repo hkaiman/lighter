@@ -67,6 +67,14 @@ not need the .NET runtime installed:
 
 The output is written to `dist\Lighter.exe`.
 
+## Download
+
+Download the latest Windows installer or portable `Lighter.exe` from
+[GitHub Releases](https://github.com/hkaiman/lighter/releases).
+
+Lighter's Windows releases are signed through the
+[SignPath Foundation](https://signpath.io/foundation) open-source code signing program.
+
 ## Install
 
 Download the installer or the portable `Lighter.exe` from

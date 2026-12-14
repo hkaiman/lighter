@@ -16,6 +16,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 {
     private readonly MonitorService _service = new();
     private readonly SoftwareDimService _softwareDim = new();
+    private readonly GammaService _gamma = new();
     private readonly DispatcherTimer _displayChangeDebounce;
     private readonly DispatcherTimer _saveDebounce;
     private readonly DispatcherTimer _scheduleTimer;
@@ -124,6 +125,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public string ScheduleEnd => _settings.ScheduleEnd;
 
     public int SchedulePercent => _settings.SchedulePercent;
+
+    public bool GammaDimming => _settings.GammaDimming;
+
+    public int Warmth => _settings.Warmth;
 
     public bool UpdateAvailable
     {
@@ -295,7 +300,25 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         var dispatcher = Application.Current?.Dispatcher;
 
-        void Apply() => GlobalPercent = preset.Percent;
+        void Apply()
+        {
+            if (string.IsNullOrWhiteSpace(preset.TargetKey))
+            {
+                GlobalPercent = preset.Percent;
+                return;
+            }
+
+            var monitor = Monitors.FirstOrDefault(m =>
+                string.Equals(m.SettingsKey, preset.TargetKey, StringComparison.OrdinalIgnoreCase));
+
+            if (monitor is null)
+            {
+                Status = $"Preset \"{preset.Name}\" targets a display that is not connected.";
+                return;
+            }
+
+            monitor.Percent = preset.Percent;
+        }
 
         if (dispatcher is null || dispatcher.CheckAccess())
         {
@@ -372,9 +395,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         bool scheduleEnabled,
         string scheduleStart,
         string scheduleEnd,
-        int schedulePercent)
+        int schedulePercent,
+        bool gammaDimming,
+        int warmth)
     {
         var source = presets.Count > 0 ? presets : BrightnessPreset.CreateDefaults();
+        var previousGamma = _settings.GammaDimming;
 
         Presets.Clear();
         foreach (var preset in source)
@@ -396,6 +422,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _settings.ScheduleStart = scheduleStart;
         _settings.ScheduleEnd = scheduleEnd;
         _settings.SchedulePercent = Math.Clamp(schedulePercent, 0, 100);
+        _settings.GammaDimming = gammaDimming;
+        _settings.Warmth = Math.Clamp(warmth, 0, 100);
 
         SaveNow();
 
@@ -405,8 +433,37 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             GlobalPercent = _settings.SchedulePercent;
         }
 
+        if (previousGamma != _settings.GammaDimming)
+        {
+            if (_settings.GammaDimming)
+            {
+                _softwareDim.Reset();
+                IsOverlayActive = false;
+            }
+            else
+            {
+                foreach (var monitor in Monitors.Where(m => m.UsesSoftwareDim && m.Percent < 99.5))
+                {
+                    _softwareDim.SetDim(monitor.Device, (int)Math.Round(monitor.Percent));
+                }
+
+                UpdateOverlayState();
+            }
+        }
+
+        ApplyGammaForAll();
+
         HotkeysChanged?.Invoke(this, EventArgs.Empty);
         Status = "Settings saved.";
+    }
+
+    private void ApplyGammaForAll()
+    {
+        foreach (var monitor in Monitors)
+        {
+            var useGamma = monitor.UsesSoftwareDim && _settings.GammaDimming;
+            _gamma.Apply(monitor.Device, (int)Math.Round(monitor.Percent), useGamma, _settings.Warmth);
+        }
     }
 
     public void EvaluateSchedule()
@@ -597,6 +654,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
 
             EvaluateSchedule();
+            ApplyGammaForAll();
         }
         catch (Exception ex)
         {
@@ -639,10 +697,19 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (!monitor.Device.Supported)
         {
             var dispatcher = Application.Current?.Dispatcher;
+            var useGamma = _settings.GammaDimming;
 
             void Apply()
             {
-                _softwareDim.SetDim(monitor.Device, percent);
+                if (useGamma)
+                {
+                    _gamma.Apply(monitor.Device, percent, true, _settings.Warmth);
+                }
+                else
+                {
+                    _softwareDim.SetDim(monitor.Device, percent);
+                }
+
                 monitor.Device.Percent = percent;
                 UpdateOverlayState();
             }
@@ -671,7 +738,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private void UpdateOverlayState()
     {
-        IsOverlayActive = Monitors.Any(m => m.UsesSoftwareDim && m.Percent < 99.5);
+        IsOverlayActive = !_settings.GammaDimming
+            && Monitors.Any(m => m.UsesSoftwareDim && m.Percent < 99.5);
     }
 
     private void OnMonitorPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -769,6 +837,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _saveDebounce.Stop();
         _scheduleTimer.Stop();
         SaveNow();
+        _gamma.Dispose();
         _softwareDim.Dispose();
         _service.Dispose();
     }
@@ -778,6 +847,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
+
 
 
 

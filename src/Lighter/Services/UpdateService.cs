@@ -1,13 +1,14 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Windows;
 
 namespace Lighter.Services;
 
-public sealed record UpdateInfo(Version Version, string Tag, string? DownloadUrl, string ReleaseUrl);
+public sealed record UpdateInfo(Version Version, string Tag, string? DownloadUrl, string? ChecksumUrl, string ReleaseUrl);
 
 public static class UpdateService
 {
@@ -46,15 +47,26 @@ public static class UpdateService
         }
 
         string? downloadUrl = null;
+        string? checksumUrl = null;
         if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
         {
             foreach (var asset in assets.EnumerateArray())
             {
                 var name = asset.TryGetProperty("name", out var nameElement) ? nameElement.GetString() : null;
+
                 if (string.Equals(name, AssetName, StringComparison.OrdinalIgnoreCase)
                     && asset.TryGetProperty("browser_download_url", out var urlElement))
                 {
                     downloadUrl = urlElement.GetString();
+                }
+                else if (string.Equals(name, AssetName + ".sha256", StringComparison.OrdinalIgnoreCase)
+                         && asset.TryGetProperty("browser_download_url", out var checksumElement))
+                {
+                    checksumUrl = checksumElement.GetString();
+                }
+
+                if (downloadUrl is not null && checksumUrl is not null)
+                {
                     break;
                 }
             }
@@ -64,7 +76,7 @@ public static class UpdateService
             ? htmlElement.GetString() ?? "https://github.com/hkaiman/lighter/releases"
             : "https://github.com/hkaiman/lighter/releases";
 
-        return new UpdateInfo(version, tag, downloadUrl, releaseUrl);
+        return new UpdateInfo(version, tag, downloadUrl, checksumUrl, releaseUrl);
     }
 
     public static async Task<string> DownloadAsync(UpdateInfo update, CancellationToken cancellationToken = default)
@@ -78,11 +90,78 @@ public static class UpdateService
         Directory.CreateDirectory(directory);
 
         var path = Path.Combine(directory, $"Lighter-{update.Version}.exe");
-        await using var target = File.Create(path);
-        using var response = await Http.GetAsync(update.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        response.EnsureSuccessStatusCode();
-        await response.Content.CopyToAsync(target, cancellationToken);
-        return path;
+
+        try
+        {
+            await using (var target = File.Create(path))
+            {
+                using var response = await Http.GetAsync(update.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                response.EnsureSuccessStatusCode();
+                await response.Content.CopyToAsync(target, cancellationToken);
+            }
+
+            var actual = await ComputeSha256Async(path, cancellationToken);
+            var expected = await GetExpectedChecksumAsync(update, cancellationToken);
+
+            if (string.IsNullOrWhiteSpace(expected))
+            {
+                throw new InvalidDataException("This release does not publish a SHA-256 checksum, so the automatic install was refused.");
+            }
+
+            if (!string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException("The update checksum does not match.");
+            }
+
+            var currentPath = Environment.ProcessPath;
+            var currentSignature = string.IsNullOrWhiteSpace(currentPath)
+                ? SignatureState.Unsigned
+                : SignatureVerifier.Inspect(currentPath);
+            var updateSignature = SignatureVerifier.Inspect(path);
+
+            if (!SignatureVerifier.IsUpdateSignatureAcceptable(currentSignature, updateSignature))
+            {
+                throw new InvalidDataException("The update is not signed by the same publisher.");
+            }
+
+            return path;
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+            catch
+            {
+                // best-effort cleanup
+            }
+
+            throw;
+        }
+    }
+
+    private static async Task<string?> GetExpectedChecksumAsync(UpdateInfo update, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(update.ChecksumUrl))
+        {
+            return null;
+        }
+
+        var text = await Http.GetStringAsync(update.ChecksumUrl, cancellationToken);
+        var token = text.Trim().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        return token?.TrimStart('*');
+    }
+
+    private static async Task<string> ComputeSha256Async(string path, CancellationToken cancellationToken)
+    {
+        await using var stream = File.OpenRead(path);
+        using var sha = SHA256.Create();
+        var hash = await sha.ComputeHashAsync(stream, cancellationToken);
+        return Convert.ToHexString(hash).ToLowerInvariant();
     }
 
     public static void ApplyAndRestart(string downloadedExecutable)
@@ -147,3 +226,4 @@ del /F /Q "%~f0" >NUL
 
     private static string EscapeForBatch(string path) => path.Replace("%", "%%");
 }
+

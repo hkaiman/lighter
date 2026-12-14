@@ -1,4 +1,4 @@
-name: release
+﻿name: release
 
 on:
   push:
@@ -67,6 +67,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Signing the portable executable failed" }
           Remove-Item $pfx -Force
 
+      - name: Create checksum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash "dist\Lighter.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content "dist\Lighter.exe.sha256" $hash -NoNewline
+
       - name: Install Inno Setup
         run: choco install innosetup -y --no-progress
 
@@ -99,5 +105,7 @@ jobs:
           name: Lighter v${{ steps.version.outputs.version }}
           files: |
             dist/Lighter.exe
+            dist/Lighter.exe.sha256
             dist/installer/Lighter-Setup-${{ steps.version.outputs.version }}.exe
           generate_release_notes: true
+

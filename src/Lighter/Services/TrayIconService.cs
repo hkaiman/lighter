@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Windows;
 using Lighter.Models;
@@ -65,7 +65,13 @@ public sealed class TrayIconService : IDisposable
         foreach (var preset in _presets)
         {
             var captured = preset;
-            var item = new Forms.ToolStripMenuItem($"{preset.Name} ({preset.Percent}%)");
+            var label = $"{preset.Name} ({preset.Percent}%)";
+            if (!string.IsNullOrWhiteSpace(preset.TargetKey))
+            {
+                label += $" · {preset.TargetName}";
+            }
+
+            var item = new Forms.ToolStripMenuItem(label);
             item.Click += (_, _) => _applyPreset(captured);
             _presetMenu.DropDownItems.Add(item);
         }
@@ -152,3 +158,4 @@ public sealed class TrayIconService : IDisposable
         _menu.Dispose();
     }
 }
+

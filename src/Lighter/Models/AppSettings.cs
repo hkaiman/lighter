@@ -1,4 +1,4 @@
-namespace Lighter.Models;
+﻿namespace Lighter.Models;
 
 public sealed class AppSettings
 {
@@ -13,4 +13,7 @@ public sealed class AppSettings
     public string ScheduleStart { get; set; } = "22:00";
     public string ScheduleEnd { get; set; } = "07:00";
     public int SchedulePercent { get; set; } = 25;
+    public bool GammaDimming { get; set; }
+    public int Warmth { get; set; }
 }
+

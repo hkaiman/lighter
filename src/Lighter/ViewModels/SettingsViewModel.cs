@@ -25,6 +25,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private string _scheduleStart;
     private string _scheduleEnd;
     private double _schedulePercent;
+    private bool _gammaDimming;
+    private double _warmth;
     private string _validationMessage = string.Empty;
     private string _updateStatus = string.Empty;
     private bool _isChecking;
@@ -43,6 +45,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _scheduleStart = main.ScheduleStart;
         _scheduleEnd = main.ScheduleEnd;
         _schedulePercent = main.SchedulePercent;
+        _gammaDimming = main.GammaDimming;
+        _warmth = main.Warmth;
 
         AddPresetCommand = new RelayCommand(() =>
         {
@@ -66,6 +70,34 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             }
         });
 
+        CyclePresetTargetCommand = new RelayCommand<BrightnessPreset>(preset =>
+        {
+            if (preset is null)
+            {
+                return;
+            }
+
+            var options = new List<(string Key, string Name)>
+            {
+                (string.Empty, "All displays")
+            };
+
+            foreach (var monitor in _main.Monitors)
+            {
+                options.Add((monitor.SettingsKey, monitor.Title));
+            }
+
+            var index = options.FindIndex(o => string.Equals(o.Key, preset.TargetKey, StringComparison.OrdinalIgnoreCase));
+            if (index < 0)
+            {
+                index = 0;
+            }
+
+            var next = options[(index + 1) % options.Count];
+            preset.TargetKey = next.Key;
+            preset.TargetName = next.Name;
+        });
+
         _update = main.LastUpdateInfo;
         if (_update is not null)
         {
@@ -79,6 +111,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     public RelayCommand AddPresetCommand { get; }
 
     public RelayCommand<BrightnessPreset> RemovePresetCommand { get; }
+
+    public RelayCommand<BrightnessPreset> CyclePresetTargetCommand { get; }
 
     public string CurrentVersionText => $"Version {UpdateService.CurrentVersion.ToString(3)}";
 
@@ -151,6 +185,40 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     }
 
     public string SchedulePercentLabel => $"{Math.Round(_schedulePercent):0}%";
+
+    public bool GammaDimming
+    {
+        get => _gammaDimming;
+        set
+        {
+            if (_gammaDimming == value)
+            {
+                return;
+            }
+
+            _gammaDimming = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public double Warmth
+    {
+        get => _warmth;
+        set
+        {
+            var clamped = Math.Clamp(value, 0, 100);
+            if (Math.Abs(_warmth - clamped) < 0.01)
+            {
+                return;
+            }
+
+            _warmth = clamped;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(WarmthLabel));
+        }
+    }
+
+    public string WarmthLabel => $"{Math.Round(_warmth):0}%";
 
     public string ValidationMessage
     {
@@ -319,7 +387,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             ScheduleEnabled,
             ScheduleStart.Trim(),
             ScheduleEnd.Trim(),
-            (int)Math.Round(SchedulePercent));
+            (int)Math.Round(SchedulePercent),
+            GammaDimming,
+            (int)Math.Round(Warmth));
 
         return true;
     }
@@ -405,5 +475,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
+
+
 
 

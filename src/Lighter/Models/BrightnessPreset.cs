@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
 namespace Lighter.Models;
@@ -7,6 +7,8 @@ public sealed class BrightnessPreset : INotifyPropertyChanged
 {
     private string _name = string.Empty;
     private int _percent;
+    private string _targetKey = string.Empty;
+    private string _targetName = "All displays";
 
     public string Name
     {
@@ -39,7 +41,43 @@ public sealed class BrightnessPreset : INotifyPropertyChanged
         }
     }
 
-    public BrightnessPreset Clone() => new() { Name = Name, Percent = Percent };
+    public string TargetKey
+    {
+        get => _targetKey;
+        set
+        {
+            if (_targetKey == value)
+            {
+                return;
+            }
+
+            _targetKey = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string TargetName
+    {
+        get => _targetName;
+        set
+        {
+            if (_targetName == value)
+            {
+                return;
+            }
+
+            _targetName = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public BrightnessPreset Clone() => new()
+    {
+        Name = Name,
+        Percent = Percent,
+        TargetKey = TargetKey,
+        TargetName = TargetName
+    };
 
     public static List<BrightnessPreset> CreateDefaults() => new()
     {
@@ -53,3 +91,4 @@ public sealed class BrightnessPreset : INotifyPropertyChanged
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
+

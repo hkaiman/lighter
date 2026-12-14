@@ -1,0 +1,103 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Windows.Threading;
+using Lighter.Models;
+
+namespace Lighter.ViewModels;
+
+public sealed class MonitorViewModel : INotifyPropertyChanged
+{
+    private readonly DispatcherTimer _debounce;
+    private readonly Func<MonitorViewModel, int, bool> _apply;
+    private readonly Action<MonitorViewModel> _onFailure;
+    private double _percent;
+    private bool _ready;
+
+    public MonitorViewModel(
+        MonitorDevice device,
+        Func<MonitorViewModel, int, bool> apply,
+        Action<MonitorViewModel> onFailure)
+    {
+        Device = device;
+        _apply = apply;
+        _onFailure = onFailure;
+        _percent = device.Percent;
+
+        _debounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) };
+        _debounce.Tick += OnDebounceTick;
+
+        _ready = true;
+    }
+
+    public MonitorDevice Device { get; }
+    public int Number => Device.Number;
+    public bool IsSupported => Device.Supported;
+    public bool IsPrimary => Device.IsPrimary;
+
+    public string Title => $"Display {Number}";
+
+    public string Subtitle
+    {
+        get
+        {
+            var resolution = $"{Device.Width} × {Device.Height}";
+            var description = Device.Description?.Trim() ?? string.Empty;
+            if (description.Length > 34)
+            {
+                description = description[..34].TrimEnd() + "…";
+            }
+
+            return description.Length == 0 ? resolution : $"{description}  ·  {resolution}";
+        }
+    }
+
+    public string UnsupportedNote => "Brightness control is not available for this display.";
+
+    public double Percent
+    {
+        get => _percent;
+        set
+        {
+            var clamped = Math.Clamp(value, 0, 100);
+            if (Math.Abs(clamped - _percent) < 0.01)
+            {
+                return;
+            }
+
+            _percent = clamped;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(PercentLabel));
+            OnPropertyChanged(nameof(IconOpacity));
+
+            if (_ready && IsSupported)
+            {
+                _debounce.Stop();
+                _debounce.Start();
+            }
+        }
+    }
+
+    public string PercentLabel => IsSupported ? $"{Math.Round(Percent):0}%" : "—";
+
+    public double IconOpacity => IsSupported ? 0.12 + (Percent / 100.0) * 0.88 : 0.06;
+
+    private void OnDebounceTick(object? sender, EventArgs e)
+    {
+        _debounce.Stop();
+        var value = (int)Math.Round(_percent);
+
+        _ = Task.Run(() =>
+        {
+            var ok = _apply(this, value);
+            if (!ok)
+            {
+                _onFailure(this);
+            }
+        });
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private void OnPropertyChanged([CallerMemberName] string? name = null)
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}

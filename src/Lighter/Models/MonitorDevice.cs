@@ -1,0 +1,28 @@
+namespace Lighter.Models;
+
+public enum BrightnessBackend
+{
+    Ddc,
+    Wmi
+}
+
+public sealed class MonitorDevice
+{
+    public IntPtr Handle { get; init; }
+    public string DeviceName { get; init; } = string.Empty;
+    public string Description { get; init; } = string.Empty;
+    public string HardwareId { get; init; } = string.Empty;
+    public string Width { get; init; } = string.Empty;
+    public string Height { get; init; } = string.Empty;
+    public int Left { get; init; }
+    public int Top { get; init; }
+    public bool IsPrimary { get; init; }
+    public int Number { get; set; }
+
+    public BrightnessBackend Backend { get; set; } = BrightnessBackend.Ddc;
+    public string? WmiInstance { get; set; }
+    public bool Supported { get; set; }
+    public int Minimum { get; set; }
+    public int Maximum { get; set; }
+    public int Percent { get; set; }
+}

@@ -143,12 +143,26 @@ A UI smoke test starts the published app, loads the window, and exits:
 
 ## Code signing
 
-The release workflow supports two signing options. If both are configured, the PFX option wins.
+The release workflow supports three signing options. Precedence is **SignPath**, then
+**Azure Artifact Signing**, then a **PFX**.
 
-**Option A: PFX certificate**
+**Option A: SignPath (recommended for open source)**
 
-- `SIGNING_PFX_BASE64` - base64 of a code-signing `.pfx` file.
-- `SIGNING_PFX_PASSWORD` - its password.
+Apply to [SignPath](https://signpath.io/foundation), install the SignPath GitHub App, and create
+a project linked to this repository with a signing policy and artifact configuration. A sample
+artifact configuration for the single-exe zip archives is in
+[docs/signpath-artifact-config.xml](docs/signpath-artifact-config.xml).
+
+Repository secrets:
+
+- `SIGNPATH_API_TOKEN`
+- `SIGNPATH_ORGANIZATION_ID`
+- `SIGNPATH_PROJECT_SLUG`
+- `SIGNPATH_SIGNING_POLICY_SLUG`
+- `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG`
+
+The workflow uploads the unsigned exe, waits for SignPath, restores the signed exe, builds the
+installer, and signs the installer the same way.
 
 **Option B: Azure Artifact Signing** (formerly Trusted Signing)
 
@@ -164,9 +178,14 @@ This uses `azure/artifact-signing-action@v2`. The Azure app registration needs t
 are preferable to a client secret for production. See the
 [Azure Artifact Signing documentation](https://learn.microsoft.com/azure/trusted-signing/).
 
-Without either option the release is published unsigned, so Windows SmartScreen may warn on
-first run. Signing happens before the checksums are generated, and the portable exe is signed
-before the installer is built so the embedded executable is signed too.
+**Option C: PFX certificate**
+
+- `SIGNING_PFX_BASE64` - base64 of a code-signing `.pfx` file.
+- `SIGNING_PFX_PASSWORD` - its password.
+
+Without any option the release is published unsigned, so Windows SmartScreen may warn on first
+run. Signing happens before the checksums are generated, and the portable exe is signed before
+the installer is built so the embedded executable is signed too.
 
 ## How it works
 

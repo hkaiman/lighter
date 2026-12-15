@@ -48,6 +48,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly Dictionary<MonitorViewModel, int> _blackoutRestore = new();
     private bool _blackoutActive;
     private string _apiStatusText = "Local API disabled.";
+    private readonly HdrBrightnessService _hdrBrightness = new();
     private readonly LanAccessService _lanAccess;
     private LocalApiService? _lanApi;
     private readonly List<string> _lanAudit = new();
@@ -721,6 +722,21 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    public int GetHdrWhiteLevelPercent(MonitorViewModel monitor)
+        => HdrBrightnessPolicy.PercentForWhiteLevel(monitor.Device.SdrWhiteLevel);
+
+    public bool SetHdrWhiteLevelPercent(MonitorViewModel monitor, int percent)
+    {
+        try
+        {
+            return _hdrBrightness.SetPercent(monitor.Device, monitor.SettingsKey, Math.Clamp(percent, 0, 100));
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public bool SetVolume(MonitorViewModel monitor, int percent)
     {
         try
@@ -942,7 +958,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         foreach (var monitor in Monitors)
         {
-            var useGamma = monitor.UsesSoftwareDim && _settings.GammaDimming;
+            var useGamma = monitor.UsesSoftwareDim && _settings.GammaDimming && !monitor.Device.HdrEnabled;
             _gamma.Apply(monitor.Device, (int)Math.Round(monitor.Percent), useGamma, _settings.Warmth);
         }
     }
@@ -1346,11 +1362,25 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         if (!monitor.Device.Supported)
         {
+            var path = HdrBrightnessPolicy.ChoosePath(monitor.Device);
+            if (path == HdrBrightnessPath.UnsupportedHdr)
+            {
+                monitor.Device.Percent = percent;
+                return true;
+            }
+
             var dispatcher = Application.Current?.Dispatcher;
             var useGamma = _settings.GammaDimming;
 
             void Apply()
             {
+                if (path == HdrBrightnessPath.HdrSdrWhiteLevel)
+                {
+                    _hdrBrightness.SetPercent(monitor.Device, monitor.SettingsKey, percent);
+                    monitor.Device.Percent = percent;
+                    return;
+                }
+
                 if (useGamma)
                 {
                     _gamma.Apply(monitor.Device, percent, true, _settings.Warmth);
@@ -2513,7 +2543,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         foreach (var monitor in Monitors)
         {
             targets.TryGetValue(monitor.SettingsKey, out var target);
-            var useGamma = monitor.UsesSoftwareDim && (target?.GammaDimming ?? _settings.GammaDimming);
+            var useGamma = monitor.UsesSoftwareDim && (target?.GammaDimming ?? _settings.GammaDimming) && !monitor.Device.HdrEnabled;
             var warmth = target?.Warmth ?? _settings.Warmth;
             var percent = target?.Brightness ?? (int)Math.Round(monitor.Percent);
             _gamma.Apply(monitor.Device, percent, useGamma, warmth);
@@ -2904,7 +2934,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 $"    Controls: contrast={device.SupportsContrast}, color={device.SupportsColorPreset}, " +
                 $"input={device.SupportsInputSource}, volume={device.SupportsVolume}, power={device.SupportsPowerMode}, " +
                 $"rgbGain={device.SupportsRgbGain}");
-            report.AppendLine($"    Display mode: HDR={device.HdrEnabled}, 10-bit={device.TenBit}");
+            report.AppendLine($"    Display mode: HDR={device.HdrEnabled}, 10-bit={device.TenBit}, SDR white level support={device.SupportsSdrWhiteLevel}, value={device.SdrWhiteLevel}");
+            report.AppendLine($"    Brightness path: {HdrBrightnessPolicy.ChoosePath(device)}");
+            foreach (var hdrWarning in HdrBrightnessPolicy.Warnings(device))
+            {
+                report.AppendLine($"    HDR warning: {hdrWarning}");
+            }
             if (device.HdrEnabled)
             {
                 report.AppendLine("    Calibration warning: HDR is enabled; color matching may be limited or unavailable.");
@@ -2946,6 +2981,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         DeactivateAmbient(immediate: true, updateStatus: false);
         DeactivateAdaptiveAutomation(immediate: true, updateStatus: false);
         ResetCalibrationDdc();
+        _hdrBrightness.RestoreAll();
         _writeQueue.Dispose();
         CancelAllFades();
         RestoreAllActiveSchedules();

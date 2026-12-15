@@ -13,6 +13,7 @@ public partial class MonitorAdvancedWindow : Window
     private readonly MonitorViewModel _monitor;
     private readonly DispatcherTimer _contrastTimer;
     private readonly DispatcherTimer _volumeTimer;
+    private readonly DispatcherTimer _hdrTimer;
     private bool _loading;
     private int _currentColorValue;
     private int _currentInputValue;
@@ -34,6 +35,8 @@ public partial class MonitorAdvancedWindow : Window
         _contrastTimer.Tick += OnContrastTimerTick;
         _volumeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _volumeTimer.Tick += OnVolumeTimerTick;
+        _hdrTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        _hdrTimer.Tick += OnHdrTimerTick;
 
         var any = false;
 
@@ -77,6 +80,21 @@ public partial class MonitorAdvancedWindow : Window
         else
         {
             InputSection.Visibility = Visibility.Collapsed;
+        }
+
+        if (device.HdrEnabled && device.SupportsSdrWhiteLevel)
+        {
+            any = true;
+            _loading = true;
+            HdrSlider.Value = _main.GetHdrWhiteLevelPercent(monitor);
+            HdrLabel.Text = $"{Math.Round(HdrSlider.Value):0}%";
+            _loading = false;
+            HdrSlider.ValueChanged += OnHdrChanged;
+            HdrSection.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            HdrSection.Visibility = Visibility.Collapsed;
         }
 
         if (device.SupportsVolume)
@@ -123,7 +141,30 @@ public partial class MonitorAdvancedWindow : Window
         {
             _contrastTimer.Stop();
             _volumeTimer.Stop();
+            _hdrTimer.Stop();
         };
+    }
+
+    private void OnHdrChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        HdrLabel.Text = $"{Math.Round(e.NewValue):0}%";
+        if (_loading)
+        {
+            return;
+        }
+
+        _hdrTimer.Stop();
+        _hdrTimer.Start();
+    }
+
+    private void OnHdrTimerTick(object? sender, EventArgs e)
+    {
+        _hdrTimer.Stop();
+        var percent = (int)Math.Round(HdrSlider.Value);
+        _ = ApplyAsync(
+            () => _main.SetHdrWhiteLevelPercent(_monitor, percent),
+            $"HDR SDR brightness set to {percent}%.",
+            "Could not set HDR SDR brightness.");
     }
 
     private void OnVolumeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)

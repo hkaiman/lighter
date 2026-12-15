@@ -4,11 +4,21 @@ namespace Lighter.Services;
 
 public sealed record DisplayColorState(bool HdrEnabled, bool TenBit);
 
+public enum HdrBrightnessPath
+{
+    Hardware,
+    HdrSdrWhiteLevel,
+    SoftwareOverlay,
+    UnsupportedHdr
+}
+
 public static class DisplayColorProbe
 {
     private const uint QdcOnlyActivePaths = 2;
     private const int GetSourceName = 1;
     private const int GetAdvancedColorInfo = 9;
+    private const int GetSdrWhiteLevel = 11;
+    private const int SetSdrWhiteLevel = 12;
 
     public static DisplayColorState? QueryFor(string? gdiDeviceName)
     {
@@ -19,8 +29,9 @@ public static class DisplayColorProbe
 
         try
         {
-            var states = QueryAll();
-            return states.TryGetValue(gdiDeviceName, out var state) ? state : null;
+            var target = QueryTargets().FirstOrDefault(entry =>
+                string.Equals(entry.GdiName, gdiDeviceName, StringComparison.OrdinalIgnoreCase));
+            return target?.State;
         }
         catch
         {
@@ -33,63 +44,9 @@ public static class DisplayColorProbe
         var result = new Dictionary<string, DisplayColorState>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            if (GetDisplayConfigBufferSizes(QdcOnlyActivePaths, out var pathCount, out var modeCount) != 0
-                || pathCount == 0)
+            foreach (var entry in QueryTargets())
             {
-                return result;
-            }
-
-            var paths = new PathInfo[pathCount];
-            var modes = new ModeInfo[modeCount > 0 ? modeCount : 1];
-            if (QueryDisplayConfig(QdcOnlyActivePaths, ref pathCount, paths, ref modeCount, modes, IntPtr.Zero) != 0)
-            {
-                return result;
-            }
-
-            for (var i = 0; i < pathCount; i++)
-            {
-                var path = paths[i];
-                var sourceName = new SourceDeviceName
-                {
-                    Header = new Header
-                    {
-                        Type = GetSourceName,
-                        Size = (uint)Marshal.SizeOf<SourceDeviceName>(),
-                        AdapterId = path.Source.AdapterId,
-                        Id = path.Source.Id
-                    }
-                };
-
-                if (DisplayConfigGetDeviceInfo(ref sourceName) != 0)
-                {
-                    continue;
-                }
-
-                var name = sourceName.ViewGdiDeviceName?.TrimEnd('\0');
-                if (string.IsNullOrWhiteSpace(name))
-                {
-                    continue;
-                }
-
-                var advanced = new AdvancedColorInfo
-                {
-                    Header = new Header
-                    {
-                        Type = GetAdvancedColorInfo,
-                        Size = (uint)Marshal.SizeOf<AdvancedColorInfo>(),
-                        AdapterId = path.Target.AdapterId,
-                        Id = path.Target.Id
-                    }
-                };
-
-                if (DisplayConfigGetDeviceInfo(ref advanced) != 0)
-                {
-                    continue;
-                }
-
-                var hdr = ((advanced.Value >> 1) & 1) == 1;
-                var tenBit = advanced.BitsPerColorChannel >= 10;
-                result[name] = new DisplayColorState(hdr, tenBit);
+                result[entry.GdiName] = entry.State;
             }
         }
         catch
@@ -99,6 +56,151 @@ public static class DisplayColorProbe
 
         return result;
     }
+
+    public static bool TryGetSdrWhiteLevel(string? gdiDeviceName, out uint whiteLevel)
+    {
+        whiteLevel = 0;
+        if (string.IsNullOrWhiteSpace(gdiDeviceName))
+        {
+            return false;
+        }
+
+        try
+        {
+            var target = QueryTargets().FirstOrDefault(entry =>
+                string.Equals(entry.GdiName, gdiDeviceName, StringComparison.OrdinalIgnoreCase));
+            if (target is null)
+            {
+                return false;
+            }
+
+            var info = new SdrWhiteLevelInfo
+            {
+                Header = new Header
+                {
+                    Type = GetSdrWhiteLevel,
+                    Size = (uint)Marshal.SizeOf<SdrWhiteLevelInfo>(),
+                    AdapterId = target.AdapterId,
+                    Id = target.TargetId
+                }
+            };
+
+            if (DisplayConfigGetDeviceInfo(ref info) != 0)
+            {
+                return false;
+            }
+
+            whiteLevel = info.SdrWhiteLevel;
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static bool TrySetSdrWhiteLevel(string? gdiDeviceName, uint whiteLevel)
+    {
+        if (string.IsNullOrWhiteSpace(gdiDeviceName))
+        {
+            return false;
+        }
+
+        try
+        {
+            var target = QueryTargets().FirstOrDefault(entry =>
+                string.Equals(entry.GdiName, gdiDeviceName, StringComparison.OrdinalIgnoreCase));
+            if (target is null)
+            {
+                return false;
+            }
+
+            var info = new SdrWhiteLevelInfo
+            {
+                Header = new Header
+                {
+                    Type = SetSdrWhiteLevel,
+                    Size = (uint)Marshal.SizeOf<SdrWhiteLevelInfo>(),
+                    AdapterId = target.AdapterId,
+                    Id = target.TargetId
+                },
+                SdrWhiteLevel = whiteLevel
+            };
+
+            return DisplayConfigSetDeviceInfo(ref info) == 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static List<TargetEntry> QueryTargets()
+    {
+        var result = new List<TargetEntry>();
+        if (GetDisplayConfigBufferSizes(QdcOnlyActivePaths, out var pathCount, out var modeCount) != 0
+            || pathCount == 0)
+        {
+            return result;
+        }
+
+        var paths = new PathInfo[pathCount];
+        var modes = new ModeInfo[modeCount > 0 ? modeCount : 1];
+        if (QueryDisplayConfig(QdcOnlyActivePaths, ref pathCount, paths, ref modeCount, modes, IntPtr.Zero) != 0)
+        {
+            return result;
+        }
+
+        for (var i = 0; i < pathCount; i++)
+        {
+            var path = paths[i];
+            var sourceName = new SourceDeviceName
+            {
+                Header = new Header
+                {
+                    Type = GetSourceName,
+                    Size = (uint)Marshal.SizeOf<SourceDeviceName>(),
+                    AdapterId = path.Source.AdapterId,
+                    Id = path.Source.Id
+                }
+            };
+
+            if (DisplayConfigGetDeviceInfo(ref sourceName) != 0)
+            {
+                continue;
+            }
+
+            var name = sourceName.ViewGdiDeviceName?.TrimEnd('\0');
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                continue;
+            }
+
+            var advanced = new AdvancedColorInfo
+            {
+                Header = new Header
+                {
+                    Type = GetAdvancedColorInfo,
+                    Size = (uint)Marshal.SizeOf<AdvancedColorInfo>(),
+                    AdapterId = path.Target.AdapterId,
+                    Id = path.Target.Id
+                }
+            };
+
+            if (DisplayConfigGetDeviceInfo(ref advanced) != 0)
+            {
+                continue;
+            }
+
+            var hdr = ((advanced.Value >> 1) & 1) == 1;
+            var tenBit = advanced.BitsPerColorChannel >= 10;
+            result.Add(new TargetEntry(name, path.Target.AdapterId, path.Target.Id, new DisplayColorState(hdr, tenBit)));
+        }
+
+        return result;
+    }
+
+    private sealed record TargetEntry(string GdiName, Luid AdapterId, uint TargetId, DisplayColorState State);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Luid
@@ -177,6 +279,13 @@ public static class DisplayColorProbe
         public uint BitsPerColorChannel;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SdrWhiteLevelInfo
+    {
+        public Header Header;
+        public uint SdrWhiteLevel;
+    }
+
     [DllImport("user32.dll")]
     private static extern int GetDisplayConfigBufferSizes(uint flags, out uint numPathArrayElements, out uint numModeInfoArrayElements);
 
@@ -194,4 +303,10 @@ public static class DisplayColorProbe
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int DisplayConfigGetDeviceInfo(ref AdvancedColorInfo colorInfo);
+
+    [DllImport("user32.dll")]
+    private static extern int DisplayConfigGetDeviceInfo(ref SdrWhiteLevelInfo whiteLevelInfo);
+
+    [DllImport("user32.dll")]
+    private static extern int DisplayConfigSetDeviceInfo(ref SdrWhiteLevelInfo whiteLevelInfo);
 }

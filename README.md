@@ -32,6 +32,7 @@ brighten everything at once.
 - **Workspaces** that detect a saved display arrangement (home, office, laptop-only), apply base brightness/warmth/gamma/contrast and link groups, and offer to save unknown arrangements.
 - **Color calibration** per display (Kelvin, gamma, contrast) with DDC RGB-gain where supported, gamma-ramp fallback, and a Match-to-reference helper for mixed-brand monitors.
 - **Advanced monitor controls** for supported DDC displays: brightness, contrast, color preset, input source, volume, RGB gain and confirmed power modes (Standby/Suspend/Power off).
+- **HDR/SDR brightness management**: prefers DDC/WMI hardware brightness; uses Windows SDR white-level control on HDR displays without hardware brightness; never silently applies ineffective overlay/gamma dimming on HDR; Advanced window exposes HDR SDR brightness when supported, with baseline restore.
 - **Bundled compatibility database** keyed by hardware ID with model/firmware/connection notes, supported VCPs, color controls, safe brightness ranges, DDC delay/retries, input-source maps, quirks and test results; bundled offline, hash-verified optional updates, and a community submission issue template.
 - **Local REST API** (disabled by default, loopback-only, token-authenticated) for GET status/displays, setting brightness, applying profiles, blackout and SSE events, with PowerShell/curl/Home Assistant/Stream Deck examples in [docs/integrations.md](docs/integrations.md).
 - **Optional secure LAN / phone control** (off by default, explicit opt-in): HTTPS with a local self-signed certificate, one-time pairing code, per-device tokens with revocation, failed-attempt rate limiting, built-in mobile web app, audit log and a visible banner while LAN access is enabled.
@@ -225,7 +226,7 @@ built so the embedded executable is signed too.
 
 ## Roadmap
 
-Phase 10 of the Adaptive Engine (release-gate automation and KPI observability) shipped in v1.24.0, following Phase 9 (optional secure LAN/mobile control) in v1.23.0 and Phases 0–8. The v2.0 release gate remains: real-hardware matrix validation, sleep/wake/HDR/10-bit sign-off and KPI verification across monitor/dock combinations. Details are in
+Phase 11 of the Adaptive Engine (HDR/SDR brightness management) shipped in v1.25.0, following Phase 10 (release-gate automation and KPI diagnostics) in v1.24.0 and Phases 0–9. The v2.0 release gate remains. Planned follow-up phases are: Phase 12 compatibility-network expansion and automated validation, Phase 13 Windows 11 Fluent integration, Phase 14 multi-language support, and Phase 15 automated hardware validation harness. Details are in
 [docs/adaptive-engine-roadmap.md](docs/adaptive-engine-roadmap.md).
 
 ## License

@@ -314,6 +314,12 @@ public sealed class MonitorService : IDisposable
                 device.TenBit = colorState.TenBit;
             }
 
+            if (DisplayColorProbe.TryGetSdrWhiteLevel(device.DeviceName, out var whiteLevel))
+            {
+                device.SupportsSdrWhiteLevel = true;
+                device.SdrWhiteLevel = whiteLevel;
+            }
+
             target.Add(device);
         }
     }

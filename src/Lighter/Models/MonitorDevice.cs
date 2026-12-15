@@ -63,4 +63,6 @@ public sealed class MonitorDevice
     public Dictionary<string, int> InputSourceMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public bool HdrEnabled { get; set; }
     public bool TenBit { get; set; }
+    public bool SupportsSdrWhiteLevel { get; set; }
+    public uint SdrWhiteLevel { get; set; }
 }

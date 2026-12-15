@@ -1,7 +1,7 @@
 # Lighter Adaptive Engine — Product Roadmap
 
 **Status:** Proposal  
-**Baseline:** Lighter v1.24.0  
+**Baseline:** Lighter v1.25.0  
 **Date:** 2026-12-14
 
 ## Why this exists
@@ -247,6 +247,14 @@ Profiles can also be linked to presets for backward compatibility.
     automated release-gate script (`scripts/release-gate.ps1`) checking version/README
     consistency, compatibility checksum, build, tests, publish and smoke, and cross-feature
     precedence/manual-override/paused-context reliability tests.
+
+- **Phase 11 — HDR/SDR brightness management:** shipped in **v1.25.0**.
+  - Delivered: HDR-aware brightness path selection (DDC/WMI preferred; Windows SDR white
+    level on HDR displays without hardware brightness; explicit no-op with warning instead of
+    ineffective overlay/gamma dimming on unsupported HDR), DisplayConfig SDR white-level
+    get/set, gamma dimming disabled for HDR displays, Advanced HDR SDR brightness control with
+    baseline restore, Diagnostics path/HDR warnings, and tests for mode selection/mapping/
+    fallback warnings.
 
 ## Phased roadmap
 
@@ -593,6 +601,118 @@ transport encryption and strict loopback-by-default tests.
 
 ---
 
+### Phase 11 — HDR/SDR brightness management (Critical)
+
+**Status:** Shipped in v1.25.0.
+
+**Goal:** Make brightness controls reliable on HDR-enabled monitors and close the software-dimming gap on HDR surfaces.
+
+**Scope**
+
+- Detect HDR/SDR state per display (extend the existing DisplayConfig probe) and expose clear status in Displays, Calibration and Diagnostics.
+- Use Windows DisplayConfig SDR white-level get/set APIs for HDR-enabled displays, alongside DDC/CI hardware brightness where supported; keep DDC backlight as the preferred path when available.
+- HDR-aware fallback rules: never silently apply gamma/overlay dimming that Windows cannot render correctly on HDR content; report the limitation and offer the supported alternative.
+- Per-display HDR brightness/white-level control in the Displays/Advanced UI, with restore and sleep/wake/hot-plug behavior.
+- Integrate with workspaces, app profiles, calibration warnings and the compatibility database; add HDR-capable hardware checklist entries.
+
+**Acceptance criteria**
+
+- HDR-enabled displays show their state and use a supported brightness path; non-HDR behavior is unchanged.
+- Brightness changes restore correctly after exit, sleep/wake and display reconnection.
+- Unsupported/ambiguous HDR configurations degrade to DDC/CI or a clearly labeled no-op, never an invisible overlay.
+- Tests cover mode selection, fallback decisions and restore logic; real HDR hardware validation is added to the v2.0 matrix.
+
+**Effort:** 3–5 sessions.
+
+---
+
+### Phase 12 — Compatibility network expansion and automated validation
+
+**Goal:** Turn the existing Phase 5/8 compatibility database into a growing, curated, verified network for real monitor, firmware and dock combinations.
+
+**Scope**
+
+- In-app compatibility probe/test runner that records VCP support, ranges, timing, HDR/10-bit state and pass/fail results and generates a redacted submission JSON.
+- Issue-form -> JSON PR validation in CI with schema, checksum, duplicate and range checks; maintainer curation and provenance/verification badges.
+- Expand entries for firmware revisions, dock/USB-C/KVM paths, working color/contrast/RGB-gain behavior and known bugs.
+- Optional local-only diagnostic suggestions; no automatic upload and no telemetry.
+- Keep offline bundled data as the source of truth when updates fail.
+
+**Acceptance criteria**
+
+- A submitted compatibility entry is validated automatically before merge.
+- In-app probe output can be converted into a valid database entry without manual re-typing.
+- Invalid or outdated updates never disable existing controls.
+- Tests cover runner output, submission validation, provenance and fallback.
+
+**Effort:** 2–4 sessions.
+
+---
+
+### Phase 13 — Windows 11 native integration and Fluent flyout
+
+**Goal:** Improve everyday UX on Windows 11 without depending on unsupported OS hooks.
+
+**Scope**
+
+- Confirm the public-API boundary: Windows 11 does not expose a public API for third-party pages in the system Quick Settings flyout; build a native Fluent/WinUI 3-style tray flyout (Mica/Acrylic, theme-aware, snap/DPI-aware) anchored to the notification-area icon instead.
+- Optional packaged/MSIX path for Start menu, notifications and Store distribution; keep the portable/Inno installer path working.
+- Keyboard navigation, screen-reader labels, reduced-motion and high-contrast support for the flyout and main window.
+- Evaluate native toast/quick actions where they add value without duplicating the tray menu.
+
+**Acceptance criteria**
+
+- The flyout opens quickly from the tray on Windows 11, honors dark/light/high-contrast themes and DPI changes, and is fully keyboard accessible.
+- No dependency on undocumented shell injection; uninstall leaves no shell changes behind.
+- Existing portable and tray behaviors remain functional.
+
+**Effort:** 3–5 sessions.
+
+---
+
+### Phase 14 — Multi-language support
+
+**Goal:** Make Lighter usable internationally with complete, validated localizations.
+
+**Scope**
+
+- Move UI strings, tray/menu text, diagnostics labels and validation messages into resource files with a runtime language selector and system-language default.
+- Localize README/installer metadata and add a translation contribution guide; support fallback to English for missing keys.
+- Validate resource completeness in CI; include RTL-safe layout checks where applicable.
+- Start with a small set of complete languages rather than many partial ones.
+
+**Acceptance criteria**
+
+- Switching language updates the main window, settings, tray menu and dialogs without restart or with a clearly prompted restart.
+- Missing translations fall back cleanly; CI fails on missing resource keys.
+- Formatting, pluralization and date/number formats are locale-correct; tests cover resource loading and fallback.
+
+**Effort:** 2–4 sessions.
+
+---
+
+### Phase 15 — Automated hardware validation harness
+
+**Goal:** Establish repeatable reliability across monitor brands and connections, beyond unit tests and manual checklists.
+
+**Scope**
+
+- Mock/simulated DDC/WMI backend with configurable VCP support, ranges, failures, delays and hot-plug/disconnect events for CI integration tests.
+- Self-hosted or opt-in lab runner for real monitors: scripted probe, brightness/contrast/input/volume tests, sleep/wake and dock-storm cycles; publish sanitized results to the hardware matrix.
+- Soak/stress runs for write retries, crash recovery and gamma restoration; compare against KPI targets.
+- Tie results to compatibility database entries and release-gate reports.
+
+**Acceptance criteria**
+
+- CI runs deterministic DDC/WMI failure-injection suites on every build.
+- A physical-lab run produces a timestamped matrix report without manual spreadsheets.
+- Regressions in timing, restore accuracy or write duplication fail the gate.
+- Tests cover simulator behavior and result parsing; manual checklist remains for visual verification.
+
+**Effort:** 4–6 sessions.
+
+---
+
 ### v2.0 release gate — Universal Monitor Management
 
 v2.0 is a release gate, not a new phase: Phase 0–9 complete, real-hardware matrix updated,
@@ -615,7 +735,17 @@ flowchart LR
     P6 --> P9[Phase 9 Secure LAN + Mobile]
     P8 --> P10[Phase 10 Release-gate automation]
     P9 --> P10
-    P8 --> V2[v2.0 Release Gate]
+    P10 --> P11[Phase 11 HDR/SDR management]
+    P11 --> P12[Phase 12 Compatibility network]
+    P10 --> P13[Phase 13 Windows 11 integration]
+    P10 --> P14[Phase 14 Multi-language]
+    P8 --> P15[Phase 15 Automated hardware harness]
+    P11 --> V2[v2.0 Release Gate]
+    P12 --> V2
+    P13 --> V2
+    P14 --> V2
+    P15 --> V2
+    P8 --> V2
     P9 --> V2
     P10 --> V2
 ```
@@ -682,4 +812,6 @@ Phase 0 is mandatory. Phases 2 and 3 can run in parallel with 1 once the engine 
 - 2026-12-15 — Phase 8 hardware compatibility and reliability hardening shipped in v1.22.1.
 - 2026-12-15 — Phase 9 optional secure LAN and mobile control shipped in v1.23.0.
 - 2026-12-15 — Phase 10 release-gate automation and KPI observability shipped in v1.24.0.
+- 2026-12-15 — Added Phases 11–15 from the HDR/SDR, compatibility, Windows 11 integration, localization and hardware-testing review.
+- 2026-12-15 — Phase 11 HDR/SDR brightness management shipped in v1.25.0.
 - 2026-12-15 — v1.22.1 canonical LF checksum hashing for compatibility database.

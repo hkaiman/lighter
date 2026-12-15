@@ -35,8 +35,10 @@ pass/fail results; submit new entries through the GitHub monitor compatibility i
 | LEN40A9 | Lenovo internal FlexView | - | Internal eDP | WMI works | Gamma ramp fallback | Not exposed | Development laptop; no DDC handle |
 | | | | | | | | |
 
-## Phase 4-8 checks
+## Phase 4-11 checks
 
+- [ ] HDR-enabled monitor with DDC: brightness uses hardware path; HDR SDR brightness slider is visible in Advanced and restores after exit.
+- [ ] HDR-enabled monitor without hardware brightness: SDR white-level path drives brightness; unsupported case shows explicit warning and never uses an overlay.
 - [ ] HDR enabled/disabled and 10-bit desktop modes are reported in Diagnostics.
 - [ ] Display power-off pauses automation; turning the display on restores the expected state.
 - [ ] Session lock pauses app/ambient automation and resumes cleanly.

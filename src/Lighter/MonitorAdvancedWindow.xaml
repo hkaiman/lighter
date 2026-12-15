@@ -97,6 +97,38 @@
                     </StackPanel>
                 </Border>
 
+                <Border x:Name="HdrSection"
+                        Padding="16"
+                        CornerRadius="12"
+                        Background="{StaticResource SurfaceBrush}"
+                        BorderBrush="{StaticResource StrokeBrush}"
+                        BorderThickness="1"
+                        Margin="0,0,0,12"
+                        Visibility="Collapsed">
+                    <StackPanel>
+                        <Grid>
+                            <TextBlock Text="HDR SDR brightness"
+                                       FontSize="13.5"
+                                       FontWeight="SemiBold" />
+                            <TextBlock x:Name="HdrLabel"
+                                       FontSize="13"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource AccentBrush}"
+                                       HorizontalAlignment="Right" />
+                        </Grid>
+                        <Slider x:Name="HdrSlider"
+                                Margin="0,12,0,0"
+                                Style="{StaticResource LighterSlider}"
+                                Minimum="0"
+                                Maximum="100" />
+                        <TextBlock Text="Controls Windows SDR white level on HDR-enabled displays. HDR hardware brightness still uses DDC/WMI when available."
+                                   FontSize="11"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Margin="0,6,0,0"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
                 <Border x:Name="VolumeSection"
                         Padding="16"
                         CornerRadius="12"

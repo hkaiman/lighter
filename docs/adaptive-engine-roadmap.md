@@ -1,7 +1,7 @@
 # Lighter Adaptive Engine — Product Roadmap
 
 **Status:** Proposal  
-**Baseline:** Lighter v1.19.0  
+**Baseline:** Lighter v1.20.0  
 **Date:** 2026-12-14
 
 ## Why this exists
@@ -214,6 +214,13 @@ Profiles can also be linked to presets for backward compatibility.
     database download in Updates with offline fallback, GitHub compatibility issue template,
     diagnostics probe/compatibility/control details, and parsing/matching/fallback tests.
 
+- **Phase 6 — Remote API and integrations:** shipped in **v1.20.0**.
+  - Delivered: disabled-by-default loopback-only HTTP API with bearer-token authentication,
+    GET /v1/status, GET /v1/displays, POST /v1/set, POST /v1/profile, POST /v1/blackout, SSE
+    /v1/events state stream, request validation, same manual-override semantics as the UI,
+    blackout restore, Integration settings with port/token generation, PowerShell/curl/Home
+    Assistant/Stream Deck examples, and tests for loopback binding, auth and command validation.
+
 ## Phased roadmap
 
 Each phase ships independently. A phase is only complete when its acceptance criteria, tests and
@@ -406,6 +413,8 @@ claiming colorimeter accuracy.
 
 ### Phase 6 — Remote API and integrations
 
+**Status:** Shipped in v1.20.0.
+
 **Goal:** Let local tools and devices control Lighter safely.
 
 **Scope**
@@ -455,6 +464,86 @@ claiming colorimeter accuracy.
 
 **Effort:** 2–3 sessions.
 
+---
+
+### Phase 8 — Hardware compatibility network and reliability hardening
+
+**Goal:** Make existing features reliable together across real monitors, docks and USB-C setups, and grow the compatibility database into a maintained community asset.
+
+**Scope**
+
+- Expand the compatibility schema: monitor model, firmware, dock/USB-C path identity, supported
+  VCPs, working brightness/color ranges, contrast/RGB-gain behavior, known hardware bugs and
+  user-submitted test results.
+- Automated validation for community submissions: issue template -> JSON PR validation in CI,
+  with maintainer curation and per-entry provenance/version; redacted "Export compatibility
+  report" from Diagnostics for easy submission.
+- In-app compatibility test runner: probes VCPs, ranges and write timing, records pass/fail,
+  and suggests a database entry without uploading anything automatically.
+- Detect and report HDR and 10-bit desktop modes via DisplayConfig, plus display power-off and
+  locked-session states, and pause automation reliably in those states.
+- Full conflict/precedence test matrix across app profiles, workspaces, schedules, battery,
+  idle, ambient, calibration and manual override; simulate dock storms, sleep/wake and crash
+  recovery; enforce the reliability KPIs as CI/budget checks where practical.
+- Keep offline-first behavior: bundled database always loads; updates remain explicit and
+  hash-verified; no telemetry or cloud dependency.
+
+**Acceptance criteria**
+
+- A failed database update, malformed entry or unknown hardware ID never breaks startup or
+  existing controls.
+- Automated tests cover precedence conflicts, HDR/10-bit/display-off pause paths, dock storms,
+  crash recovery and compatibility submission validation.
+- A documented hardware test matrix (monitor + dock/connection + result) exists and is updated
+  for each release.
+- Diagnostics can explain active rules, workspace, calibration, compatibility quirks and why
+  any display is at its current state.
+- Database entries apply known delays, retries, safe ranges and input mappings automatically.
+
+**Risks:** hardware coverage is expensive and fragmented; mitigate with community reports,
+automated validation and conservative defaults.
+
+**Effort:** 4–6 sessions, run in parallel with or immediately after Phase 6.
+
+---
+
+### Phase 9 — Secure local-network and mobile control (optional)
+
+**Goal:** Let trusted phones and local tools control Lighter over the LAN without weakening
+the loopback-only security of Phase 6.
+
+**Scope**
+
+- Keep the Phase 6 REST/SSE API loopback-only by default.
+- Separate, explicit opt-in LAN listener with pairing (token/QR), per-device revocation, TLS or
+  authenticated encrypted transport, rate limiting and lockout.
+- Smartphone control via a local PWA/companion flow; Home Assistant and Stream Deck examples.
+- Remote actions use the same rule/override semantics as the UI, with an audit log and a clear
+  banner while remote access is enabled.
+- No cloud account, no inbound tunnel requirement, and a one-click disable/revoke path.
+
+**Acceptance criteria**
+
+- LAN access is off by default and cannot bind to a non-loopback interface without explicit
+  user opt-in.
+- Unpaired, expired or revoked devices are rejected; failed auth attempts are rate-limited.
+- Remote actions respect manual override, workspace/app precedence and safe power confirmation.
+- Tests cover binding restrictions, pairing/token validation, revocation and command validation.
+
+**Risks:** exposing a local service increases attack surface; mitigate with opt-in, pairing,
+transport encryption and strict loopback-by-default tests.
+
+**Effort:** 3–5 sessions after Phase 6.
+
+---
+
+### v2.0 release gate — Universal Monitor Management
+
+v2.0 is a release gate, not a new phase: Phase 0–9 complete, real-hardware matrix updated,
+reliability KPIs and cross-feature conflict tests passing, signed release artifacts, and
+documentation updated. Phase 6 remains the next planned build; Phase 8 reliability work can
+start in parallel and is required before v2.0.
+
 ## Sequencing
 
 ```mermaid
@@ -466,7 +555,14 @@ flowchart LR
     P0 --> P5[Phase 5 OSD + Compatibility DB]
     P1 --> P6[Phase 6 Remote API]
     P1 --> P7[Phase 7 AI Assistant]
+    P5 --> P8[Phase 8 Compatibility + Reliability]
+    P6 --> P9[Phase 9 Secure LAN + Mobile]
+    P8 --> V2[v2.0 Release Gate]
+    P9 --> V2
 ```
+
+Phase 8 compatibility/reliability work can run in parallel with Phase 6 and is required for
+the v2.0 release gate. Phase 9 is optional and depends on Phase 6.
 
 Phase 0 is mandatory. Phases 2 and 3 can run in parallel with 1 once the engine exists.
 
@@ -522,3 +618,4 @@ Phase 0 is mandatory. Phases 2 and 3 can run in parallel with 1 once the engine 
 
 - 2026-12-15 — v1.18.1 UI layout fixes (calibration fields, dark combos, sidebar scroll).
 - 2026-12-15 — Phase 5 complete controls and compatibility database shipped in v1.19.0.
+- 2026-12-15 — Phase 6 local REST API and SSE events shipped in v1.20.0.

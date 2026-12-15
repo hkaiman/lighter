@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
@@ -42,6 +43,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private string _workspacePromptText = string.Empty;
     private bool _workspacePromptVisible;
     private readonly HashSet<string> _calibrationDdcApplied = new(StringComparer.OrdinalIgnoreCase);
+    private LocalApiService? _localApi;
+    private LocalApiBackend? _apiBackend;
+    private readonly Dictionary<MonitorViewModel, int> _blackoutRestore = new();
+    private bool _blackoutActive;
+    private string _apiStatusText = "Local API disabled.";
     private string? _activeAutomationRuleId;
     private string? _activeAutomationProfileName;
     private string? _appliedAutomationSignature;
@@ -170,6 +176,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         };
 
         Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        StartLocalApi();
 
         _ = CheckForUpdatesAsync();
     }
@@ -217,6 +224,16 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public bool CalibrationEnabled => _settings.CalibrationEnabled;
 
     public CalibrationProfile Calibration => _settings.Calibration;
+
+    public string ApiStatusText => _apiStatusText;
+
+    public bool BlackoutActive => _blackoutActive;
+
+    public int ApiPort => _settings.ApiPort;
+
+    public string ApiToken => _settings.ApiToken;
+
+    public bool ApiEnabled => _settings.ApiEnabled;
 
     public ObservableCollection<BrightnessPreset> Presets { get; }
 
@@ -1568,6 +1585,206 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    public void ApplyApiSettings(bool enabled, int port, string token)
+    {
+        _settings.ApiEnabled = enabled;
+        _settings.ApiPort = Math.Clamp(port, 1024, 65535);
+        _settings.ApiToken = token.Trim();
+        SaveNow();
+        StartLocalApi();
+        OnPropertyChanged(nameof(ApiStatusText));
+    }
+
+    private void StartLocalApi()
+    {
+        StopLocalApi();
+
+        if (!_settings.ApiEnabled)
+        {
+            SetApiStatus("Local API disabled.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_settings.ApiToken))
+        {
+            SetApiStatus("Local API not started: an access token is required.");
+            return;
+        }
+
+        var backend = new LocalApiBackend
+        {
+            GetStatusJson = BuildApiStatusJson,
+            GetDisplaysJson = BuildApiDisplaysJson,
+            SetBrightness = ApiSetBrightness,
+            ApplyProfile = ApiApplyProfile,
+            SetBlackout = ApiSetBlackout
+        };
+
+        var service = new LocalApiService(_settings.ApiPort, _settings.ApiToken, backend);
+        if (service.Start())
+        {
+            _apiBackend = backend;
+            _localApi = service;
+            SetApiStatus($"Local API listening on http://127.0.0.1:{service.Port}/v1/ (loopback only, token required).");
+        }
+        else
+        {
+            service.Dispose();
+            SetApiStatus($"Local API could not bind 127.0.0.1:{_settings.ApiPort} (port in use?).");
+        }
+    }
+
+    private void StopLocalApi()
+    {
+        _localApi?.Dispose();
+        _localApi = null;
+        _apiBackend = null;
+    }
+
+    private void SetApiStatus(string status)
+    {
+        _apiStatusText = status;
+        OnPropertyChanged(nameof(ApiStatusText));
+    }
+
+    private string BuildApiStatusJson()
+    {
+        var payload = new
+        {
+            version = UpdateService.CurrentVersion.ToString(3),
+            displayCount = Monitors.Count,
+            globalPercent = (int)Math.Round(_globalPercent),
+            workspace = _activeWorkspace?.Name,
+            pinnedProfile = _pinnedProfileName,
+            adaptive = string.IsNullOrWhiteSpace(_adaptiveStatusText) ? "idle" : _adaptiveStatusText,
+            blackout = _blackoutActive,
+            ambientEnabled = _settings.AmbientEnabled,
+            calibrationEnabled = _settings.CalibrationEnabled,
+            api = "loopback",
+            displays = Monitors.Select(monitor => new
+            {
+                number = monitor.Number,
+                title = monitor.Title,
+                percent = (int)Math.Round(monitor.Percent)
+            }).ToList()
+        };
+
+        return JsonSerializer.Serialize(payload);
+    }
+
+    private string BuildApiDisplaysJson()
+    {
+        var payload = Monitors.Select(monitor => new
+        {
+            number = monitor.Number,
+            title = monitor.Title,
+            key = monitor.SettingsKey,
+            percent = (int)Math.Round(monitor.Percent),
+            supported = monitor.Device.Supported,
+            backend = monitor.Device.Backend.ToString(),
+            contrast = monitor.Device.Supported ? monitor.Device.SupportsContrast : false,
+            colorPreset = monitor.Device.Supported ? monitor.Device.SupportsColorPreset : false,
+            inputSource = monitor.Device.Supported ? monitor.Device.SupportsInputSource : false,
+            volume = monitor.Device.Supported ? monitor.Device.SupportsVolume : false,
+            powerMode = monitor.Device.Supported ? monitor.Device.SupportsPowerMode : false
+        }).ToList();
+
+        return JsonSerializer.Serialize(payload);
+    }
+
+    private static ApiCommandResult JsonResult(int statusCode, string json) => new(statusCode, json);
+
+    private static ApiCommandResult OnApiThread(Func<ApiCommandResult> action)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is not null && !dispatcher.CheckAccess())
+        {
+            return dispatcher.Invoke(action);
+        }
+
+        return action();
+    }
+
+    private ApiCommandResult ApiSetBrightness(string? display, int value)
+        => OnApiThread(() =>
+        {
+            if (value < 0 || value > 100)
+            {
+                return JsonResult(400, "{\"error\":\"value must be 0-100\"}");
+            }
+
+            if (string.IsNullOrWhiteSpace(display) || display.Equals("all", StringComparison.OrdinalIgnoreCase))
+            {
+                SetAllBrightness(value);
+                return JsonResult(200, "{\"ok\":true}");
+            }
+
+            if (int.TryParse(display, out var number))
+            {
+                return SetDisplayBrightness(number, value)
+                    ? JsonResult(200, "{\"ok\":true}")
+                    : JsonResult(404, "{\"error\":\"display not found\"}");
+            }
+
+            return JsonResult(400, "{\"error\":\"display must be a number or all\"}");
+        });
+
+    private ApiCommandResult ApiApplyProfile(string name)
+        => OnApiThread(() => ApplyPresetByName(name)
+            ? JsonResult(200, "{\"ok\":true}")
+            : JsonResult(404, "{\"error\":\"profile not found\"}"));
+
+    private ApiCommandResult ApiSetBlackout(bool enabled)
+        => OnApiThread(() => SetBlackout(enabled)
+            ? JsonResult(200, "{\"ok\":true}")
+            : JsonResult(400, "{\"error\":\"blackout failed\"}"));
+
+    public bool SetBlackout(bool enabled)
+    {
+        if (Monitors.Count == 0)
+        {
+            return false;
+        }
+
+        if (enabled)
+        {
+            if (!_blackoutActive)
+            {
+                _blackoutRestore.Clear();
+                foreach (var monitor in Monitors)
+                {
+                    _blackoutRestore[monitor] = (int)Math.Round(monitor.Percent);
+                }
+
+                _blackoutActive = true;
+                OnPropertyChanged(nameof(BlackoutActive));
+            }
+
+            MarkManualOverride();
+            FadeTo(Monitors.ToDictionary(monitor => monitor, _ => 0), persist: false, durationMs: 200);
+            return true;
+        }
+
+        if (!_blackoutActive)
+        {
+            return true;
+        }
+
+        var restore = _blackoutRestore
+            .Where(entry => Monitors.Contains(entry.Key))
+            .ToDictionary(entry => entry.Key, entry => entry.Value);
+        _blackoutRestore.Clear();
+        _blackoutActive = false;
+        OnPropertyChanged(nameof(BlackoutActive));
+
+        if (restore.Count > 0)
+        {
+            FadeTo(restore, persist: false, durationMs: 200);
+        }
+
+        return true;
+    }
+
     public void ApplyCalibrationSettings(bool enabled, CalibrationProfile profile)
     {
         _settings.CalibrationEnabled = enabled;
@@ -2490,6 +2707,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _automationTimer.Stop();
         _foregroundDebounce.Stop();
         _overrideTimer.Stop();
+        StopLocalApi();
         Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _foregroundWatcher.ForegroundChanged -= OnForegroundChanged;
         _foregroundWatcher.Dispose();
@@ -2515,7 +2733,21 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public event PropertyChangedEventHandler? PropertyChanged;
 
     private void OnPropertyChanged([CallerMemberName] string? name = null)
-        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
+        if (name is null
+            or nameof(GlobalPercent)
+            or nameof(Status)
+            or nameof(AdaptiveStatusText)
+            or nameof(PinnedProfileName)
+            or nameof(WorkspaceBannerVisibility)
+            or nameof(BlackoutActive)
+            or nameof(ApiStatusText))
+        {
+            _apiBackend?.NotifyStateChanged();
+        }
+    }
 }
 
 

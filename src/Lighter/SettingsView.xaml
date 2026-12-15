@@ -1071,6 +1071,42 @@
                                    Foreground="{StaticResource TextSecondaryBrush}"
                                    Margin="0,8,0,0"
                                    TextWrapping="Wrap" />
+                        <TextBlock Text="Local REST API"
+                                   FontSize="13.5"
+                                   FontWeight="SemiBold"
+                                   Margin="0,18,0,0" />
+                        <CheckBox Content="Enable local REST API"
+                                  AutomationProperties.Name="Enable local REST API"
+                                  IsChecked="{Binding ApiEnabled}"
+                                  Style="{StaticResource LighterCheckBox}"
+                                  Margin="0,8,0,0" />
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="70" />
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Port" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBox Grid.Column="1" Text="{Binding ApiPortText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsTextBox}" Margin="0,0,10,0" />
+                            <TextBlock Grid.Column="2" Text="Token" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,8,0" />
+                            <TextBox Grid.Column="3" Text="{Binding ApiToken, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsTextBox}" Margin="0,0,8,0" />
+                        </Grid>
+                        <Button Content="Generate token"
+                                Command="{Binding GenerateApiTokenCommand}"
+                                Style="{StaticResource GhostButton}"
+                                HorizontalAlignment="Left"
+                                Margin="0,10,0,0" />
+                        <TextBlock Text="Binds to 127.0.0.1 only. Requests require Authorization: Bearer &lt;token&gt; (or ?token= for SSE). Endpoints: GET /v1/status, GET /v1/displays, GET /v1/events, POST /v1/set, POST /v1/profile, POST /v1/blackout."
+                                   FontSize="10.5"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Margin="0,8,0,0"
+                                   TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding ApiStatusText}"
+                                   FontSize="11"
+                                   Foreground="{StaticResource AccentBrush}"
+                                   Margin="0,8,0,0"
+                                   TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
 

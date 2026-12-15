@@ -45,6 +45,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private string _selectedReferenceLabel = string.Empty;
     private string _calibrationMessage = string.Empty;
     private string _compatibilityUpdateStatus = string.Empty;
+    private bool _apiEnabled;
+    private string _apiPortText = "47820";
+    private string _apiToken = string.Empty;
     private string _validationMessage = string.Empty;
     private string _updateStatus = string.Empty;
     private bool _isChecking;
@@ -86,6 +89,13 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         CalibrationTargets = new ObservableCollection<CalibrationTargetEditor>();
         CalibrationReferenceChoices = new ObservableCollection<string>();
         _calibrationEnabled = main.CalibrationEnabled;
+        _apiEnabled = main.ApiEnabled;
+        _apiPortText = main.ApiPort.ToString(CultureInfo.InvariantCulture);
+        _apiToken = main.ApiToken;
+        GenerateApiTokenCommand = new RelayCommand(() =>
+        {
+            ApiToken = Guid.NewGuid().ToString("N");
+        });
         LoadAdaptiveEditors();
         LoadAmbientCurves();
         LoadWorkspaces();
@@ -381,6 +391,61 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     public string CalibrationMessage => _calibrationMessage;
 
     public string CompatibilityUpdateStatus => _compatibilityUpdateStatus;
+
+    public bool ApiEnabled
+    {
+        get => _apiEnabled;
+        set
+        {
+            if (_apiEnabled == value)
+            {
+                return;
+            }
+
+            _apiEnabled = value;
+            if (value && string.IsNullOrWhiteSpace(_apiToken))
+            {
+                _apiToken = Guid.NewGuid().ToString("N");
+                OnPropertyChanged(nameof(ApiToken));
+            }
+
+            OnPropertyChanged();
+        }
+    }
+
+    public string ApiPortText
+    {
+        get => _apiPortText;
+        set
+        {
+            if (_apiPortText == value)
+            {
+                return;
+            }
+
+            _apiPortText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string ApiToken
+    {
+        get => _apiToken;
+        set
+        {
+            if (_apiToken == value)
+            {
+                return;
+            }
+
+            _apiToken = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string ApiStatusText => _main.ApiStatusText;
+
+    public RelayCommand GenerateApiTokenCommand { get; }
 
     public RelayCommand AddWorkspaceCommand { get; }
 
@@ -848,6 +913,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         EnsureCalibrationTargets();
         _ambientSensorStatus = _main.AmbientSensorStatus;
         OnPropertyChanged(nameof(AmbientSensorStatus));
+        OnPropertyChanged(nameof(ApiStatusText));
         RebuildProfileNames();
     }
 
@@ -1419,6 +1485,20 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             return false;
         }
 
+        if (!int.TryParse(ApiPortText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var apiPort)
+            || apiPort < 1024
+            || apiPort > 65535)
+        {
+            error = "API port must be between 1024 and 65535.";
+            return false;
+        }
+
+        if (ApiEnabled && string.IsNullOrWhiteSpace(ApiToken))
+        {
+            error = "Enable local API requires an access token.";
+            return false;
+        }
+
         _main.ApplySettings(
             Presets,
             _masterUp,
@@ -1439,6 +1519,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _main.ApplyAdaptiveSettings(adaptiveProfiles, adaptiveRules, overrideSeconds);
         _main.ApplyWorkspaceSettings(workspaces);
         _main.ApplyCalibrationSettings(CalibrationEnabled, calibrationProfile);
+        _main.ApplyApiSettings(ApiEnabled, apiPort, ApiToken);
 
         return true;
     }

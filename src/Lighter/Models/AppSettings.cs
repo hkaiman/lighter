@@ -24,6 +24,9 @@ public sealed class AppSettings
     public List<Workspace> Workspaces { get; set; } = new();
     public bool CalibrationEnabled { get; set; }
     public CalibrationProfile Calibration { get; set; } = new();
+    public bool ApiEnabled { get; set; }
+    public int ApiPort { get; set; } = Services.LocalApiService.DefaultPort;
+    public string ApiToken { get; set; } = string.Empty;
     public string HotkeyMasterUp { get; set; } = "Ctrl+Alt+Up";
     public string HotkeyMasterDown { get; set; } = "Ctrl+Alt+Down";
     public string HotkeyToggleWindow { get; set; } = "Ctrl+Alt+L";

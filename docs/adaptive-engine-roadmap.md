@@ -1,7 +1,7 @@
 # Lighter Adaptive Engine — Product Roadmap
 
 **Status:** Proposal  
-**Baseline:** Lighter v1.20.0  
+**Baseline:** Lighter v1.21.0  
 **Date:** 2026-12-14
 
 ## Why this exists
@@ -220,6 +220,13 @@ Profiles can also be linked to presets for backward compatibility.
     /v1/events state stream, request validation, same manual-override semantics as the UI,
     blackout restore, Integration settings with port/token generation, PowerShell/curl/Home
     Assistant/Stream Deck examples, and tests for loopback binding, auth and command validation.
+
+- **Phase 7 — Local AI rule assistant (optional):** shipped in **v1.21.0**.
+  - Delivered: offline natural-language templates for common display requests, strict proposal
+    schema validation, JSON preview with explicit Apply/Discard and Save, optional
+    OpenAI-compatible provider config disabled by default with offline fallback, no AI in the
+    automation hot path, Assistant settings page, and tests for example parsing, rejecting
+    invalid rules and provider opt-in behavior.
 
 ## Phased roadmap
 
@@ -443,6 +450,8 @@ claiming colorimeter accuracy.
 
 ### Phase 7 — Local AI rule assistant (optional)
 
+**Status:** Shipped in v1.21.0.
+
 **Goal:** Let users describe automation in natural language, with human approval.
 
 **Scope**
@@ -619,3 +628,4 @@ Phase 0 is mandatory. Phases 2 and 3 can run in parallel with 1 once the engine 
 - 2026-12-15 — v1.18.1 UI layout fixes (calibration fields, dark combos, sidebar scroll).
 - 2026-12-15 — Phase 5 complete controls and compatibility database shipped in v1.19.0.
 - 2026-12-15 — Phase 6 local REST API and SSE events shipped in v1.20.0.
+- 2026-12-15 — Phase 7 optional AI rule assistant shipped in v1.21.0.

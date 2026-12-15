@@ -227,6 +227,7 @@ public partial class SettingsView : UserControl
         WorkspacesPage.Visibility = section == "Workspaces" ? Visibility.Visible : Visibility.Collapsed;
         ProfilesPage.Visibility = section == "Profiles" ? Visibility.Visible : Visibility.Collapsed;
         RulesPage.Visibility = section == "Rules" ? Visibility.Visible : Visibility.Collapsed;
+        AssistantPage.Visibility = section == "Assistant" ? Visibility.Visible : Visibility.Collapsed;
         IntegrationPage.Visibility = section == "Integration" ? Visibility.Visible : Visibility.Collapsed;
         UpdatesPage.Visibility = section == "Updates" ? Visibility.Visible : Visibility.Collapsed;
 
@@ -242,6 +243,7 @@ public partial class SettingsView : UserControl
             "Workspaces" => WorkspacesPage,
             "Profiles" => ProfilesPage,
             "Rules" => RulesPage,
+            "Assistant" => AssistantPage,
             "Integration" => IntegrationPage,
             "Updates" => UpdatesPage,
             _ => null

@@ -33,6 +33,7 @@ brighten everything at once.
 - **Color calibration** per display (Kelvin, gamma, contrast) with DDC RGB-gain where supported, gamma-ramp fallback, and a Match-to-reference helper for mixed-brand monitors.
 - **Advanced monitor controls** for supported DDC displays (contrast, color preset, input source, volume, confirmed power modes) plus a bundled, hash-verified compatibility database with per-monitor quirks and timing.
 - **Local REST API** (disabled by default, loopback-only, token-authenticated) for GET status/displays, setting brightness, applying profiles, blackout and SSE events, with PowerShell/curl/Home Assistant/Stream Deck examples in [docs/integrations.md](docs/integrations.md).
+- **Optional AI rule assistant** with offline natural-language templates, JSON preview, strict validation and explicit Apply/Save; optional OpenAI-compatible provider is disabled by default and nothing is sent unless opted in.
 - **Settings export/import** for backup or moving to another PC.
 - **Reapplies after sleep/wake, hot-plug, and display-mode changes.**
 - **Configurable global hotkeys** for master up/down and show/hide.
@@ -220,7 +221,7 @@ built so the embedded executable is signed too.
 
 ## Roadmap
 
-Phase 6 of the Adaptive Engine (local REST API and integrations) shipped in v1.20.0, following Phase 5 (advanced controls + compatibility database) in v1.19.0, Phase 4 (color matching) in v1.18.0, Phase 3 (workspaces) in v1.17.0, Phase 2 (ambient light) in v1.16.0, Phase 1 (application profiles) in v1.15.0 and Phase 0 in v1.14.0. The phased plan for the Lighter Adaptive Engine — local AI assistant (Phase 7), hardware compatibility/reliability (Phase 8) and optional secure LAN/mobile control (Phase 9) — is in
+Phase 7 of the Adaptive Engine (optional AI rule assistant) shipped in v1.21.0, following Phase 6 (local REST API) in v1.20.0, Phase 5 (advanced controls + compatibility database) in v1.19.0, Phase 4 (color matching) in v1.18.0, Phase 3 (workspaces) in v1.17.0, Phase 2 (ambient light) in v1.16.0, Phase 1 (application profiles) in v1.15.0 and Phase 0 in v1.14.0. The phased plan for the Lighter Adaptive Engine — hardware compatibility/reliability (Phase 8) and optional secure LAN/mobile control (Phase 9) — is in
 [docs/adaptive-engine-roadmap.md](docs/adaptive-engine-roadmap.md).
 
 ## License

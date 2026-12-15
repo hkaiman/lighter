@@ -235,6 +235,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public bool ApiEnabled => _settings.ApiEnabled;
 
+    public bool AiProviderEnabled => _settings.AiProviderEnabled;
+
+    public string AiProviderEndpoint => _settings.AiProviderEndpoint;
+
+    public string AiProviderModel => _settings.AiProviderModel;
+
+    public string AiProviderApiKey => _settings.AiProviderApiKey;
+
     public ObservableCollection<BrightnessPreset> Presets { get; }
 
     public ObservableCollection<MonitorLayoutItem> LayoutItems { get; } = new();
@@ -1583,6 +1591,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             dispatcher.BeginInvoke(Update);
         }
+    }
+
+    public void ApplyAiSettings(bool providerEnabled, string endpoint, string model, string apiKey)
+    {
+        _settings.AiProviderEnabled = providerEnabled;
+        _settings.AiProviderEndpoint = endpoint.Trim();
+        _settings.AiProviderModel = model.Trim();
+        _settings.AiProviderApiKey = apiKey.Trim();
+        SaveNow();
     }
 
     public void ApplyApiSettings(bool enabled, int port, string token)

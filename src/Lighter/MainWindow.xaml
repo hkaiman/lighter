@@ -124,6 +124,11 @@
                                  GroupName="Nav"
                                  Style="{StaticResource NavItem}"
                                  Checked="OnNavChecked" />
+                    <RadioButton Content="Assistant"
+                                 Tag="Assistant"
+                                 GroupName="Nav"
+                                 Style="{StaticResource NavItem}"
+                                 Checked="OnNavChecked" />
                     <RadioButton Content="Integration"
                                  Tag="Integration"
                                  GroupName="Nav"

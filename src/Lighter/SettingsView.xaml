@@ -1030,6 +1030,115 @@
 
                 </ScrollViewer>
 
+                <ScrollViewer x:Name="AssistantPage"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Padding="0,0,4,0"
+                              Visibility="Collapsed">
+                    <Border x:Name="AssistantSection" Padding="16"
+                            CornerRadius="12"
+                            Background="{StaticResource SurfaceBrush}"
+                            BorderBrush="{StaticResource StrokeBrush}"
+                            BorderThickness="1"
+                            Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="AI assistant"
+                                       FontSize="14"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Text="Describe an environment in plain language. Offline templates always work and never send prompts anywhere. A proposal is only a preview until you press Apply, and nothing is saved until you press Save."
+                                       FontSize="11.5"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Margin="0,4,0,10"
+                                       TextWrapping="Wrap" />
+                            <TextBox Text="{Binding AssistantPrompt, UpdateSourceTrigger=PropertyChanged}"
+                                     AcceptsReturn="True"
+                                     TextWrapping="Wrap"
+                                     VerticalScrollBarVisibility="Auto"
+                                     Height="70"
+                                     Background="#0B0F14"
+                                     Foreground="{StaticResource TextPrimaryBrush}"
+                                     BorderBrush="{StaticResource StrokeBrush}"
+                                     BorderThickness="1"
+                                     Padding="8,6"
+                                     FontSize="12"
+                                     AutomationProperties.Name="Assistant prompt" />
+                            <TextBlock Text="Example: When I start coding after 8 PM, make my main monitor warmer and reduce brightness to 35%."
+                                       FontSize="10.5"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Margin="0,6,0,8"
+                                       TextWrapping="Wrap" />
+                            <WrapPanel>
+                                <Button Content="Propose"
+                                        Command="{Binding ProposeCommand}"
+                                        Style="{StaticResource PrimaryButton}" />
+                                <Button Content="Apply proposal"
+                                        Command="{Binding ApplyProposalCommand}"
+                                        Style="{StaticResource GhostButton}"
+                                        Margin="8,0,0,0" />
+                                <Button Content="Discard"
+                                        Command="{Binding DiscardProposalCommand}"
+                                        Style="{StaticResource GhostButton}"
+                                        Margin="8,0,0,0" />
+                            </WrapPanel>
+                            <TextBlock Text="{Binding AssistantStatus}"
+                                       FontSize="11"
+                                       Foreground="{StaticResource AccentBrush}"
+                                       Margin="0,10,0,0"
+                                       TextWrapping="Wrap" />
+                            <TextBox Text="{Binding AssistantPreview, Mode=OneWay}"
+                                     IsReadOnly="True"
+                                     AcceptsReturn="True"
+                                     TextWrapping="NoWrap"
+                                     VerticalScrollBarVisibility="Auto"
+                                     HorizontalScrollBarVisibility="Auto"
+                                     Height="220"
+                                     Background="#0B0F14"
+                                     Foreground="{StaticResource TextPrimaryBrush}"
+                                     BorderBrush="{StaticResource StrokeBrush}"
+                                     BorderThickness="1"
+                                     Padding="8,6"
+                                     FontFamily="Consolas"
+                                     FontSize="11"
+                                     Margin="0,10,0,0"
+                                     AutomationProperties.Name="Assistant preview" />
+                            <TextBlock Text="Optional external provider (disabled by default)"
+                                       FontSize="13.5"
+                                       FontWeight="SemiBold"
+                                       Margin="0,18,0,0" />
+                            <CheckBox Content="Enable optional external AI provider (prompts are sent only when you press Propose)"
+                                      AutomationProperties.Name="Enable external AI provider"
+                                      IsChecked="{Binding AiProviderEnabled}"
+                                      Style="{StaticResource LighterCheckBox}"
+                                      Margin="0,8,0,0" />
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Endpoint" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBox Grid.Column="1" Text="{Binding AiProviderEndpoint, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsTextBox}" />
+                            </Grid>
+                            <Grid Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="70" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Model" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBox Grid.Column="1" Text="{Binding AiProviderModel, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsTextBox}" Margin="0,0,10,0" />
+                                <TextBlock Grid.Column="2" Text="API key" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBox Grid.Column="3" Text="{Binding AiProviderApiKey, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsTextBox}" />
+                            </Grid>
+                            <TextBlock Text="Use an OpenAI-compatible chat-completions endpoint. API key is optional for local providers. If the provider fails, Lighter falls back to offline templates; generated rules are strictly validated and never auto-apply."
+                                       FontSize="10.5"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Margin="0,8,0,0"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </ScrollViewer>
+
                 <ScrollViewer x:Name="IntegrationPage"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled"

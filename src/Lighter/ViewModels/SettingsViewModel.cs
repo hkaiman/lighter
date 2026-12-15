@@ -48,6 +48,15 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private bool _apiEnabled;
     private string _apiPortText = "47820";
     private string _apiToken = string.Empty;
+    private string _assistantPrompt = string.Empty;
+    private string _assistantPreview = string.Empty;
+    private string _assistantStatus = "Offline templates are always available. Optional external providers are opt-in.";
+    private AiRuleProposal? _pendingProposal;
+    private bool _aiProviderEnabled;
+    private string _aiProviderEndpoint = string.Empty;
+    private string _aiProviderModel = string.Empty;
+    private string _aiProviderApiKey = string.Empty;
+    private readonly AiAssistantService _aiAssistant = new();
     private string _validationMessage = string.Empty;
     private string _updateStatus = string.Empty;
     private bool _isChecking;
@@ -92,6 +101,13 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _apiEnabled = main.ApiEnabled;
         _apiPortText = main.ApiPort.ToString(CultureInfo.InvariantCulture);
         _apiToken = main.ApiToken;
+        _aiProviderEnabled = main.AiProviderEnabled;
+        _aiProviderEndpoint = main.AiProviderEndpoint;
+        _aiProviderModel = main.AiProviderModel;
+        _aiProviderApiKey = main.AiProviderApiKey;
+        ProposeCommand = new RelayCommand(() => _ = ProposeAsync());
+        ApplyProposalCommand = new RelayCommand(ApplyProposal, () => _pendingProposal is not null);
+        DiscardProposalCommand = new RelayCommand(DiscardProposal);
         GenerateApiTokenCommand = new RelayCommand(() =>
         {
             ApiToken = Guid.NewGuid().ToString("N");
@@ -446,6 +462,117 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     public string ApiStatusText => _main.ApiStatusText;
 
     public RelayCommand GenerateApiTokenCommand { get; }
+
+    public RelayCommand ProposeCommand { get; }
+
+    public RelayCommand ApplyProposalCommand { get; }
+
+    public RelayCommand DiscardProposalCommand { get; }
+
+    public string AssistantPrompt
+    {
+        get => _assistantPrompt;
+        set
+        {
+            if (_assistantPrompt == value)
+            {
+                return;
+            }
+
+            _assistantPrompt = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string AssistantPreview
+    {
+        get => _assistantPreview;
+        private set
+        {
+            if (_assistantPreview == value)
+            {
+                return;
+            }
+
+            _assistantPreview = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string AssistantStatus
+    {
+        get => _assistantStatus;
+        private set
+        {
+            if (_assistantStatus == value)
+            {
+                return;
+            }
+
+            _assistantStatus = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool AiProviderEnabled
+    {
+        get => _aiProviderEnabled;
+        set
+        {
+            if (_aiProviderEnabled == value)
+            {
+                return;
+            }
+
+            _aiProviderEnabled = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string AiProviderEndpoint
+    {
+        get => _aiProviderEndpoint;
+        set
+        {
+            if (_aiProviderEndpoint == value)
+            {
+                return;
+            }
+
+            _aiProviderEndpoint = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string AiProviderModel
+    {
+        get => _aiProviderModel;
+        set
+        {
+            if (_aiProviderModel == value)
+            {
+                return;
+            }
+
+            _aiProviderModel = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string AiProviderApiKey
+    {
+        get => _aiProviderApiKey;
+        set
+        {
+            if (_aiProviderApiKey == value)
+            {
+                return;
+            }
+
+            _aiProviderApiKey = value;
+            OnPropertyChanged();
+        }
+    }
 
     public RelayCommand AddWorkspaceCommand { get; }
 
@@ -1499,6 +1626,22 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             return false;
         }
 
+        if (AiProviderEnabled)
+        {
+            if (!Uri.TryCreate(AiProviderEndpoint.Trim(), UriKind.Absolute, out var endpointUri)
+                || (endpointUri.Scheme != Uri.UriSchemeHttp && endpointUri.Scheme != Uri.UriSchemeHttps))
+            {
+                error = "AI provider endpoint must be an absolute http(s) URL.";
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(AiProviderModel))
+            {
+                error = "AI provider model is required when the optional provider is enabled.";
+                return false;
+            }
+        }
+
         _main.ApplySettings(
             Presets,
             _masterUp,
@@ -1520,8 +1663,67 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _main.ApplyWorkspaceSettings(workspaces);
         _main.ApplyCalibrationSettings(CalibrationEnabled, calibrationProfile);
         _main.ApplyApiSettings(ApiEnabled, apiPort, ApiToken);
+        _main.ApplyAiSettings(AiProviderEnabled, AiProviderEndpoint, AiProviderModel, AiProviderApiKey);
 
         return true;
+    }
+
+    private async Task ProposeAsync()
+    {
+        if (string.IsNullOrWhiteSpace(AssistantPrompt))
+        {
+            AssistantStatus = "Describe the setup you want first.";
+            return;
+        }
+
+        AssistantStatus = "Building a proposal...";
+        AssistantPreview = string.Empty;
+        _pendingProposal = null;
+        ApplyProposalCommand.RaiseCanExecuteChanged();
+
+        var primaryKey = (_main.Monitors.FirstOrDefault(monitor => monitor.IsPrimary) ?? _main.Monitors.FirstOrDefault())?.SettingsKey;
+        var config = new AiProviderConfig(AiProviderEnabled, AiProviderEndpoint, AiProviderModel, AiProviderApiKey);
+        var result = await _aiAssistant.ProposeAsync(
+            AssistantPrompt,
+            config,
+            AdaptiveProfiles.Select(profile => profile.Name).Where(name => !string.IsNullOrWhiteSpace(name)),
+            AdaptiveRules.Select(rule => rule.Id),
+            primaryKey);
+
+        if (!result.Success || result.Proposal is null)
+        {
+            AssistantStatus = result.Error;
+            return;
+        }
+
+        _pendingProposal = result.Proposal;
+        AssistantPreview = result.Proposal.ToJson();
+        AssistantStatus = result.Proposal.Explanation + " Review the preview, then Apply to add it to Profiles and Rules; Save is still required.";
+        ApplyProposalCommand.RaiseCanExecuteChanged();
+    }
+
+    private void ApplyProposal()
+    {
+        if (_pendingProposal?.Profile is null || _pendingProposal.Rule is null)
+        {
+            return;
+        }
+
+        AdaptiveProfiles.Add(new ProfileEditorViewModel(_pendingProposal.Profile, TargetChoices()));
+        AdaptiveRules.Add(new RuleEditorViewModel(_pendingProposal.Rule));
+        RebuildProfileNames();
+        _pendingProposal = null;
+        AssistantPreview = string.Empty;
+        AssistantStatus = "Proposal added to Profiles and Rules. Review and press Save to apply.";
+        ApplyProposalCommand.RaiseCanExecuteChanged();
+    }
+
+    private void DiscardProposal()
+    {
+        _pendingProposal = null;
+        AssistantPreview = string.Empty;
+        AssistantStatus = "Proposal discarded. Nothing changed.";
+        ApplyProposalCommand.RaiseCanExecuteChanged();
     }
 
     public async Task UpdateCompatibilityAsync()

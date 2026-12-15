@@ -27,6 +27,8 @@ public static class CommandParser
                 return "quick";
             case "smoke-test":
                 return "smoke-test";
+            case "lab-report":
+                return args.Length > 1 ? "lab-report:" + string.Join(" ", args.Skip(1)).Trim() : null;
             case "preset":
                 return args.Length > 1
                     ? "preset:" + string.Join(" ", args.Skip(1)).Trim()

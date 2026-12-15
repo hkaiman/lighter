@@ -35,6 +35,12 @@ pass/fail results; submit new entries through the GitHub monitor compatibility i
 | LEN40A9 | Lenovo internal FlexView | - | Internal eDP | WMI works | Gamma ramp fallback | Not exposed | Development laptop; no DDC handle |
 | | | | | | | | |
 
+## Automated harness
+
+- `dotnet test Lighter.sln -c Release` runs simulated DDC/WMI failure-injection, restore, soak, disconnect and report-parsing tests on every build.
+- On a real lab machine, run `scripts\hardware-lab.ps1` (or `Lighter.exe --lab-report <path>`): it performs a probe-only compatibility capture (no destructive power actions) and writes timestamped JSON and Markdown reports with hardware ID, model, connection, VCPs and PASS/SKIP tests. Review and copy verified rows into the matrix above.
+- Automated reports never replace the visual checks below; HDR/10-bit/ACM, sleep/wake, dock storms and restore behavior still need manual confirmation.
+
 ## Phase 4-11 checks
 
 - [ ] HDR-enabled monitor with DDC: brightness uses hardware path; HDR SDR brightness slider is visible in Advanced and restores after exit.

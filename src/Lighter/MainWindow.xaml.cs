@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
@@ -115,6 +116,11 @@ public partial class MainWindow : Window
         if (result.StartsWith("ERR", StringComparison.Ordinal))
         {
             _viewModel.SetStatus(result);
+        }
+
+        if (command.StartsWith("lab-report:", StringComparison.OrdinalIgnoreCase))
+        {
+            Application.Current?.Shutdown(0);
         }
     }
 
@@ -475,6 +481,32 @@ public partial class MainWindow : Window
         {
             Dispatcher.BeginInvoke(new Action(() => Application.Current?.Shutdown(0)), DispatcherPriority.ApplicationIdle);
             return "OK";
+        }
+
+        if (command.StartsWith("lab-report:", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var path = command["lab-report:".Length..].Trim().Trim('"');
+                if (string.IsNullOrWhiteSpace(path))
+                {
+                    return "ERR lab-report path is required";
+                }
+
+                var fullPath = Path.GetFullPath(path);
+                var directory = Path.GetDirectoryName(fullPath);
+                if (!string.IsNullOrWhiteSpace(directory))
+                {
+                    Directory.CreateDirectory(directory);
+                }
+
+                File.WriteAllText(fullPath, _viewModel.BuildCompatibilityReport());
+                return "OK";
+            }
+            catch (Exception ex)
+            {
+                return "ERR lab report failed: " + ex.Message;
+            }
         }
 
         if (command.StartsWith("set-all:", StringComparison.OrdinalIgnoreCase))

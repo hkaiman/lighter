@@ -38,6 +38,7 @@ brighten everything at once.
 - **Local REST API** (disabled by default, loopback-only, token-authenticated) for GET status/displays, setting brightness, applying profiles, blackout and SSE events, with PowerShell/curl/Home Assistant/Stream Deck examples in [docs/integrations.md](docs/integrations.md).
 - **Optional secure LAN / phone control** (off by default, explicit opt-in): HTTPS with a local self-signed certificate, one-time pairing code, per-device tokens with revocation, failed-attempt rate limiting, built-in mobile web app, audit log and a visible banner while LAN access is enabled.
 - **Reliability KPI diagnostics and release gate**: startup-to-interactive time, working set and idle CPU appear in Diagnostics against targets; `scripts/release-gate.ps1` checks version/README consistency, compatibility checksum, build, tests, publish and smoke.
+- **Automated hardware validation harness**: deterministic simulated DDC/WMI failure-injection/restore/soak tests run in CI; `scripts/hardware-lab.ps1` runs an opt-in probe on real monitors and writes timestamped JSON + Markdown matrix reports (`Lighter.exe --lab-report <path>`) without destructive power actions.
 - **Optional AI rule assistant** with offline natural-language templates, JSON preview, strict validation and explicit Apply/Save; optional OpenAI-compatible provider is disabled by default and nothing is sent unless opted in.
 - **Separate settings pages** for Presets, Hotkeys, Schedules, Color, Automation, Ambient, Calibration, Workspaces, Profiles, Rules, Assistant, Integration and Updates, with a scrollable sidebar and Diagnostics.
 - **Reliability safeguards**: session-lock and display-off automation pause, HDR/10-bit mode reporting, compatibility/quirks reporting, sleep/wake and hot-plug refresh, crash/crash-recovery handling and update rollback.
@@ -229,7 +230,7 @@ built so the embedded executable is signed too.
 
 ## Roadmap
 
-Phase 14 of the Adaptive Engine (multi-language foundation: English + Bahasa Melayu shell/navigation/quick panel/tray/onboarding/settings headings with live switching; full-string/docs/RTL translations deferred to v2.0 polish) shipped in v1.28.0, following Phase 13 (Fluent quick panel/onboarding) in v1.27.0, Phase 12 in v1.26.0, Phase 11 in v1.25.0 and Phases 0–10. The v2.0 release gate remains. Next is Phase 15 automated hardware validation harness. Details are in
+Phase 15 of the Adaptive Engine (simulated DDC/WMI harness, opt-in hardware lab report and matrix generation) shipped in v1.29.0, completing Phases 0–15. The v2.0 release gate remains: real-hardware matrix validation, HDR/10-bit/ACM/GPU checks, measured KPIs, UX/full-localization polish and signed distribution/release notes. Details are in
 [docs/adaptive-engine-roadmap.md](docs/adaptive-engine-roadmap.md).
 
 ## License

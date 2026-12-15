@@ -1,7 +1,7 @@
 # Lighter Adaptive Engine — Product Roadmap
 
 **Status:** Proposal  
-**Baseline:** Lighter v1.28.0  
+**Baseline:** Lighter v1.29.0  
 **Date:** 2026-12-14
 
 ## Why this exists
@@ -278,6 +278,15 @@ Profiles can also be linked to presets for backward compatibility.
     selector, embedded-catalog completeness/fallback tests, and translation guide. Remaining for
     v2.0 polish: full translation of settings body/validation/diagnostics strings, installer/docs
     localization, and RTL layout checks.
+
+- **Phase 15 — Automated hardware validation harness:** shipped in **v1.29.0**.
+  - Delivered: deterministic simulated DDC/WMI display with configurable VCP capabilities,
+    ranges, delays, failure injection, disconnect/reconnect and hot-plug behavior; scripted
+    validation runner with retry/restore/contrast/volume/soak tests and JSON + Markdown matrix
+    reports; opt-in `--lab-report` command and `scripts/hardware-lab.ps1` for real monitors that
+    writes timestamped sanitized reports without destructive power actions; tests for simulator
+    behavior, failure injection, fallback, report parsing/output; CI test suite includes the
+    simulator suites.
 
 ## Phased roadmap
 
@@ -856,4 +865,5 @@ Phase 0 is mandatory. Phases 2 and 3 can run in parallel with 1 once the engine 
 - 2026-12-15 — Phase 12 compatibility probe runner, provenance and automated validation shipped in v1.26.0.
 - 2026-12-15 — Phase 13 Fluent quick panel, high-contrast fallback and first-run onboarding shipped in v1.27.0 (light theme/MSIX deferred).
 - 2026-12-15 — Phase 14 localization foundation (en/ms shell, tray, quick panel, onboarding, live switch) shipped in v1.28.0.
+- 2026-12-15 — Phase 15 simulated DDC/WMI harness and opt-in hardware lab report shipped in v1.29.0.
 - 2026-12-15 — v1.22.1 canonical LF checksum hashing for compatibility database.

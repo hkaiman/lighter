@@ -12,22 +12,10 @@ on:
 
 permissions:
   contents: write
-  actions: read
 
 env:
   SIGNING_PFX_BASE64: ${{ secrets.SIGNING_PFX_BASE64 }}
   SIGNING_PFX_PASSWORD: ${{ secrets.SIGNING_PFX_PASSWORD }}
-  AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-  AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-  AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-  AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
-  AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
-  AZURE_SIGNING_PROFILE: ${{ secrets.AZURE_SIGNING_PROFILE }}
-  SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
-  SIGNPATH_ORGANIZATION_ID: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
-  SIGNPATH_PROJECT_SLUG: ${{ secrets.SIGNPATH_PROJECT_SLUG }}
-  SIGNPATH_SIGNING_POLICY_SLUG: ${{ secrets.SIGNPATH_SIGNING_POLICY_SLUG }}
-  SIGNPATH_ARTIFACT_CONFIGURATION_SLUG: ${{ secrets.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
 
 jobs:
   release:
@@ -74,18 +62,14 @@ jobs:
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "UI smoke test timed out" }
           if ($p.ExitCode -ne 0) { throw "UI smoke test failed with exit code $($p.ExitCode)" }
 
-      - name: Detect signing provider
-        id: signing
+      - name: Validate signing secrets
         shell: pwsh
         run: |
-          $signpath = ($env:SIGNPATH_API_TOKEN -and $env:SIGNPATH_ORGANIZATION_ID -and $env:SIGNPATH_PROJECT_SLUG -and $env:SIGNPATH_SIGNING_POLICY_SLUG -and $env:SIGNPATH_ARTIFACT_CONFIGURATION_SLUG)
-          $azure = ($env:AZURE_TENANT_ID -and $env:AZURE_CLIENT_ID -and $env:AZURE_CLIENT_SECRET -and $env:AZURE_SIGNING_ENDPOINT -and $env:AZURE_SIGNING_ACCOUNT -and $env:AZURE_SIGNING_PROFILE)
-          $pfx = ($env:SIGNING_PFX_BASE64 -and $env:SIGNING_PFX_PASSWORD)
-          $provider = ""
-          if ($signpath) { $provider = "signpath" } elseif ($azure) { $provider = "azure" } elseif ($pfx) { $provider = "pfx" }
-          "provider=$provider" >> $env:GITHUB_OUTPUT
+          if (-not $env:SIGNING_PFX_BASE64 -or -not $env:SIGNING_PFX_PASSWORD) {
+            throw "SIGNING_PFX_BASE64 and SIGNING_PFX_PASSWORD repository secrets are required to sign releases."
+          }
+
       - name: Sign portable executable
-        if: steps.signing.outputs.provider == 'pfx'
         shell: pwsh
         run: |
           $pfx = Join-Path $env:RUNNER_TEMP "Lighter.pfx"
@@ -96,65 +80,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Signing the portable executable failed" }
           Remove-Item $pfx -Force
 
-      - name: Sign portable executable (Azure)
-        if: steps.signing.outputs.provider == 'azure'
-        uses: azure/artifact-signing-action@v2
-        with:
-          azure-tenant-id: ${{ env.AZURE_TENANT_ID }}
-          azure-client-id: ${{ env.AZURE_CLIENT_ID }}
-          azure-client-secret: ${{ env.AZURE_CLIENT_SECRET }}
-          endpoint: ${{ env.AZURE_SIGNING_ENDPOINT }}
-          signing-account-name: ${{ env.AZURE_SIGNING_ACCOUNT }}
-          certificate-profile-name: ${{ env.AZURE_SIGNING_PROFILE }}
-          files: ${{ github.workspace }}\dist\Lighter.exe
-          file-digest: SHA256
-          timestamp-rfc3161: http://timestamp.acs.microsoft.com
-          timestamp-digest: SHA256
-          exclude-workload-identity-credential: true
-          exclude-managed-identity-credential: true
-          exclude-shared-token-cache-credential: true
-          exclude-visual-studio-credential: true
-          exclude-visual-studio-code-credential: true
-          exclude-azure-cli-credential: true
-          exclude-azure-powershell-credential: true
-          exclude-azure-developer-cli-credential: true
-          exclude-interactive-browser-credential: true
-      - name: Upload unsigned executable
-        if: steps.signing.outputs.provider == 'signpath'
-        id: upload-exe
-        uses: actions/upload-artifact@v4
-        with:
-          name: lighter-unsigned-exe
-          path: dist/Lighter.exe
-          if-no-files-found: error
-
-      - name: Sign executable with SignPath
-        if: steps.signing.outputs.provider == 'signpath'
-        uses: signpath/github-action-submit-signing-request@v3
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ env.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ env.SIGNPATH_PROJECT_SLUG }}
-          signing-policy-slug: ${{ env.SIGNPATH_SIGNING_POLICY_SLUG }}
-          artifact-configuration-slug: ${{ env.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
-          github-artifact-id: ${{ steps.upload-exe.outputs.artifact-id }}
-          wait-for-completion: true
-          output-artifact-directory: ${{ runner.temp }}\signpath-exe
-
-      - name: Restore signed executable
-        if: steps.signing.outputs.provider == 'signpath'
-        shell: pwsh
-        run: |
-          $signed = Get-ChildItem "$env:RUNNER_TEMP\signpath-exe" -Recurse -Filter "Lighter.exe" | Select-Object -First 1
-          if (-not $signed) {
-            $zip = Get-ChildItem "$env:RUNNER_TEMP\signpath-exe" -Recurse -Filter "*.zip" | Select-Object -First 1
-            if ($zip) {
-              Expand-Archive $zip.FullName "$env:RUNNER_TEMP\signpath-exe-extracted" -Force
-              $signed = Get-ChildItem "$env:RUNNER_TEMP\signpath-exe-extracted" -Recurse -Filter "Lighter.exe" | Select-Object -First 1
-            }
-          }
-          if (-not $signed) { throw "SignPath did not return Lighter.exe" }
-          Copy-Item $signed.FullName "dist\Lighter.exe" -Force
       - name: Create checksum
         shell: pwsh
         run: |
@@ -174,7 +99,6 @@ jobs:
           & $iscc "installer/Lighter.iss" "/DMyAppVersion=${{ steps.version.outputs.version }}"
 
       - name: Sign installer
-        if: steps.signing.outputs.provider == 'pfx'
         shell: pwsh
         run: |
           $pfx = Join-Path $env:RUNNER_TEMP "Lighter.pfx"
@@ -186,65 +110,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Signing the installer failed" }
           Remove-Item $pfx -Force
 
-      - name: Sign installer (Azure)
-        if: steps.signing.outputs.provider == 'azure'
-        uses: azure/artifact-signing-action@v2
-        with:
-          azure-tenant-id: ${{ env.AZURE_TENANT_ID }}
-          azure-client-id: ${{ env.AZURE_CLIENT_ID }}
-          azure-client-secret: ${{ env.AZURE_CLIENT_SECRET }}
-          endpoint: ${{ env.AZURE_SIGNING_ENDPOINT }}
-          signing-account-name: ${{ env.AZURE_SIGNING_ACCOUNT }}
-          certificate-profile-name: ${{ env.AZURE_SIGNING_PROFILE }}
-          files: ${{ github.workspace }}\dist\installer\Lighter-Setup-${{ steps.version.outputs.version }}.exe
-          file-digest: SHA256
-          timestamp-rfc3161: http://timestamp.acs.microsoft.com
-          timestamp-digest: SHA256
-          exclude-workload-identity-credential: true
-          exclude-managed-identity-credential: true
-          exclude-shared-token-cache-credential: true
-          exclude-visual-studio-credential: true
-          exclude-visual-studio-code-credential: true
-          exclude-azure-cli-credential: true
-          exclude-azure-powershell-credential: true
-          exclude-azure-developer-cli-credential: true
-          exclude-interactive-browser-credential: true
-      - name: Upload unsigned installer
-        if: steps.signing.outputs.provider == 'signpath'
-        id: upload-installer
-        uses: actions/upload-artifact@v4
-        with:
-          name: lighter-unsigned-installer
-          path: dist/installer/Lighter-Setup-${{ steps.version.outputs.version }}.exe
-          if-no-files-found: error
-
-      - name: Sign installer with SignPath
-        if: steps.signing.outputs.provider == 'signpath'
-        uses: signpath/github-action-submit-signing-request@v3
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ env.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ env.SIGNPATH_PROJECT_SLUG }}
-          signing-policy-slug: ${{ env.SIGNPATH_SIGNING_POLICY_SLUG }}
-          artifact-configuration-slug: ${{ env.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
-          github-artifact-id: ${{ steps.upload-installer.outputs.artifact-id }}
-          wait-for-completion: true
-          output-artifact-directory: ${{ runner.temp }}\signpath-installer
-
-      - name: Restore signed installer
-        if: steps.signing.outputs.provider == 'signpath'
-        shell: pwsh
-        run: |
-          $signed = Get-ChildItem "$env:RUNNER_TEMP\signpath-installer" -Recurse -Filter "Lighter-Setup-*.exe" | Select-Object -First 1
-          if (-not $signed) {
-            $zip = Get-ChildItem "$env:RUNNER_TEMP\signpath-installer" -Recurse -Filter "*.zip" | Select-Object -First 1
-            if ($zip) {
-              Expand-Archive $zip.FullName "$env:RUNNER_TEMP\signpath-installer-extracted" -Force
-              $signed = Get-ChildItem "$env:RUNNER_TEMP\signpath-installer-extracted" -Recurse -Filter "Lighter-Setup-*.exe" | Select-Object -First 1
-            }
-          }
-          if (-not $signed) { throw "SignPath did not return the installer" }
-          Copy-Item $signed.FullName "dist\installer\Lighter-Setup-${{ steps.version.outputs.version }}.exe" -Force
       - name: Create installer checksum
         shell: pwsh
         run: |
@@ -263,8 +128,3 @@ jobs:
             dist/installer/Lighter-Setup-${{ steps.version.outputs.version }}.exe
             dist/installer/Lighter-Setup-${{ steps.version.outputs.version }}.exe.sha256
           generate_release_notes: true
-
-
-
-
-

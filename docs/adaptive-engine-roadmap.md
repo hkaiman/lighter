@@ -1,4 +1,4 @@
-﻿# Lighter Adaptive Engine â€” Product Roadmap
+# Lighter Adaptive Engine — Product Roadmap
 
 **Status:** Proposal  
 **Baseline:** Lighter v1.14.0  
@@ -11,14 +11,16 @@ Windows display utility, Lighter should become an **intelligent display automati
 that feels automatic, stays lightweight, and never fights the user.
 
 The centerpiece is the **Lighter Adaptive Engine**: one priority-based engine that resolves
-every display's state from context â€” foreground app, time, ambient light, power, idle state,
-display topology and manual overrides â€” then applies it with smooth transitions and reliable
+every display's state from context — foreground app, time, ambient light, power, idle state,
+display topology and manual overrides — then applies it with smooth transitions and reliable
 restore behavior.
 
-## Current baseline (v1.13.0)
+## Current baseline (v1.14.0)
 
 Already implemented:
 
+- Phase 0 Adaptive Engine foundation: context capture, rule evaluation, state resolution,
+  coalesced display writes and context diagnostics.
 - Per-display brightness over DDC/CI, WMI and a software-dimming fallback.
 - Per-display presets with targets, schedules (fixed and sunset/sunrise), battery dimming,
   idle auto-dim, display linking, warmth/gamma dimming.
@@ -29,7 +31,7 @@ Already implemented:
 What is missing is **context awareness** and a **single rule engine** so these mechanisms stop
 being separate features and start cooperating.
 
-## What â€œNo. 1â€ means
+## What “No. 1” means
 
 - It makes the right adjustment without being asked.
 - It never flickers, never overrides manual input accidentally, and always restores.
@@ -56,8 +58,8 @@ being separate features and start cooperating.
 ### Pipeline
 
 ```
-Context sources â”€â”€â–¶ Rule evaluator â”€â”€â–¶ State resolver â”€â”€â–¶ Display write queue â”€â”€â–¶ Monitors
-      â”‚                  â”‚                    â”‚                    â”‚
+Context sources ──▶ Rule evaluator ──▶ State resolver ──▶ Display write queue ──▶ Monitors
+      │                  │                    │                    │
  foreground          conditions           priority + merge      coalesce/fade
  power               priorities           manual override       retry/backoff
  idle                cooldowns            per-monitor target    backend choice
@@ -111,7 +113,7 @@ display topology signature, idle state. Later: window title regex, AND/OR groups
 | 0 | Base / last user state |
 
 A rule may specify a partial profile. The resolver merges from highest to lowest per monitor,
-so an app profile can change brightness without discarding a workspaceâ€™s color settings.
+so an app profile can change brightness without discarding a workspace’s color settings.
 
 ### Profiles
 
@@ -141,7 +143,7 @@ Profiles can also be linked to presets for backward compatibility.
 - Leaving it pops and fades back.
 - Manual input clears temporary states and starts an override window (default 30 minutes or
   until the next context change).
-- Schedules and automation do not write their temporary values back into the userâ€™s saved
+- Schedules and automation do not write their temporary values back into the user’s saved
   brightness.
 
 ### Reliability rules
@@ -183,7 +185,7 @@ reliability gates pass.
 
 ---
 
-### Phase 0 â€” Adaptive Engine foundation
+### Phase 0 — Adaptive Engine foundation
 
 **Status:** Shipped in v1.14.0 (engine foundation; automation migration continues in Phase 1).
 
@@ -211,11 +213,11 @@ reliability gates pass.
 **Risks:** refactoring the large `MainViewModel`; mitigate by extracting services incrementally
 and keeping behavior tests as a safety net.
 
-**Effort:** 2â€“3 sessions.
+**Effort:** 2–3 sessions.
 
 ---
 
-### Phase 1 â€” Application-based profiles
+### Phase 1 — Application-based profiles
 
 **Goal:** Adjust displays automatically when the foreground app changes.
 
@@ -225,13 +227,13 @@ and keeping behavior tests as a safety net.
 - User rules: process name, optional fullscreen-only, profile, priority, enabled.
 - Built-in starter rules (disabled by default): coding, browsing, movie, gaming.
 - Profile editor: per-monitor brightness/warmth/gamma, optional DDC controls.
-- Manual override + rule preview in Diagnostics (â€œWhy is my display at this level?â€).
+- Manual override + rule preview in Diagnostics (“Why is my display at this level?”).
 - Tray quick switch to pin a profile or return to auto.
 
 **UX**
 
 - New **Profiles** and **Rules** pages in the sidebar.
-- â€œLearn from current stateâ€ creates a profile from the current per-monitor settings.
+- “Learn from current state” creates a profile from the current per-monitor settings.
 - Clear banner when a temporary app rule is active and how to override it.
 
 **Acceptance criteria**
@@ -245,25 +247,25 @@ and keeping behavior tests as a safety net.
 **Risks:** foreground hooks can fire rapidly; debounce and ignore own process. Fullscreen
 detection varies by game; keep it optional.
 
-**Effort:** 3â€“4 sessions.
+**Effort:** 3–4 sessions.
 
 ---
 
-### Phase 2 â€” Ambient-light adaptation
+### Phase 2 — Ambient-light adaptation
 
 **Goal:** Match brightness to the room automatically.
 
 **Scope**
 
 - Windows light sensor via `Windows.Devices.Sensors.LightSensor` when available.
-- Manual fallback: user-selectable â€œroom brightnessâ€ level and per-monitor sensitivity curves.
+- Manual fallback: user-selectable “room brightness” level and per-monitor sensitivity curves.
 - Per-monitor min/max mapping, deadband/hysteresis, smoothing (EMA) to avoid flicker.
 - Ambient adaptation runs at the lowest automation priority so app/schedule rules can override.
 - Sensor availability and last lux value shown in Diagnostics.
 
 **Acceptance criteria**
 
-- Bright room increases brightness and a dark room decreases it within 1â€“2 seconds.
+- Bright room increases brightness and a dark room decreases it within 1–2 seconds.
 - No oscillation at threshold boundaries (hysteresis test).
 - Works with one or more monitors with different curves.
 - Graceful no-op when no sensor exists; no polling loop.
@@ -272,11 +274,11 @@ detection varies by game; keep it optional.
 **Risks:** few desktops have ambient sensors; external sensor support is out of scope for this
 phase.
 
-**Effort:** 2â€“3 sessions.
+**Effort:** 2–3 sessions.
 
 ---
 
-### Phase 3 â€” Workspace / docking detection
+### Phase 3 — Workspace / docking detection
 
 **Goal:** Detect home/office/laptop-only setups and apply the right arrangement and defaults.
 
@@ -285,13 +287,13 @@ phase.
 - Topology signature: sorted monitor hardware IDs + positions + resolutions + primary.
 - User-named workspaces with display profile, link groups and base brightness/warmth.
 - Apply on `WM_DISPLAYCHANGE` and hot-plug; debounce during docking storms.
-- Workspace editor with â€œCapture current setupâ€.
+- Workspace editor with “Capture current setup”.
 - Conflict rule: workspace sets defaults; app profiles still win while foreground.
 
 **Acceptance criteria**
 
 - Docking and undocking selects the correct workspace within 1 second after the topology settles.
-- Unknown topology does not overwrite existing settings; it surfaces a â€œsave as workspaceâ€ prompt.
+- Unknown topology does not overwrite existing settings; it surfaces a “save as workspace” prompt.
 - Restores correctly after sleep/wake.
 - Tests cover signature stability and unknown topology.
 
@@ -301,7 +303,7 @@ phase.
 
 ---
 
-### Phase 4 â€” Multi-monitor color matching
+### Phase 4 — Multi-monitor color matching
 
 **Goal:** Make mixed-brand monitors look consistent.
 
@@ -309,7 +311,7 @@ phase.
 
 - Per-monitor calibration targets: white point (Kelvin), brightness, gamma, contrast.
 - Apply via DDC color temperature/gain where supported, gamma ramps otherwise.
-- â€œMatch to referenceâ€ wizard: pick a reference display, tune the others, save profile.
+- “Match to reference” wizard: pick a reference display, tune the others, save profile.
 - Per-monitor calibration profile saved by hardware ID.
 - Clear warnings for HDR, 10-bit, or unsupported DDC controls.
 
@@ -324,11 +326,11 @@ phase.
 **Risks:** panel differences may make exact matching impossible; communicate limits and avoid
 claiming colorimeter accuracy.
 
-**Effort:** 4â€“6 sessions.
+**Effort:** 4–6 sessions.
 
 ---
 
-### Phase 5 â€” Complete OSD replacement + compatibility database
+### Phase 5 — Complete OSD replacement + compatibility database
 
 **Goal:** Put monitor controls and known-good quirk handling into one interface.
 
@@ -352,11 +354,11 @@ claiming colorimeter accuracy.
 
 **Risks:** DDC behavior varies wildly; the database and safe defaults are the mitigation.
 
-**Effort:** 4â€“6 sessions.
+**Effort:** 4–6 sessions.
 
 ---
 
-### Phase 6 â€” Remote API and integrations
+### Phase 6 — Remote API and integrations
 
 **Goal:** Let local tools and devices control Lighter safely.
 
@@ -368,7 +370,7 @@ claiming colorimeter accuracy.
 - WebSocket/SSE event stream for state changes.
 - Keep the existing named pipe as the internal/local fallback.
 - Stream Deck plugin and Home Assistant examples.
-- Disabled by default; clear port/token settings and â€œlocal onlyâ€ notice.
+- Disabled by default; clear port/token settings and “local only” notice.
 
 **Acceptance criteria**
 
@@ -384,13 +386,13 @@ claiming colorimeter accuracy.
 
 ---
 
-### Phase 7 â€” Local AI rule assistant (optional)
+### Phase 7 — Local AI rule assistant (optional)
 
 **Goal:** Let users describe automation in natural language, with human approval.
 
 **Scope**
 
-- â€œMake my monitors comfortable for coding after 8 PMâ€ â†’ proposed rule JSON.
+- “Make my monitors comfortable for coding after 8 PM” → proposed rule JSON.
 - Preview diff, validation, and explicit approval before saving.
 - Optional provider configuration; no cloud dependency for core behavior.
 - Offline templates for common requests.
@@ -405,7 +407,7 @@ claiming colorimeter accuracy.
 
 **Risks:** unreliable generation; mitigate with strict schema validation and preview.
 
-**Effort:** 2â€“3 sessions.
+**Effort:** 2–3 sessions.
 
 ## Sequencing
 
@@ -464,5 +466,5 @@ Phase 0 is mandatory. Phases 2 and 3 can run in parallel with 1 once the engine 
 
 ## Roadmap changelog
 
-- 2026-12-14 â€” Initial roadmap at v1.13.0.
+- 2026-12-14 — Initial roadmap at v1.13.0.
 

@@ -1,4 +1,4 @@
-﻿<p align="center">
+<p align="center">
   <img src="src/Lighter/Assets/app.png" width="96" alt="Lighter app icon" />
 </p>
 
@@ -31,12 +31,12 @@ brighten everything at once.
 - **Reapplies after sleep/wake, hot-plug, and display-mode changes.**
 - **Configurable global hotkeys** for master up/down and show/hide.
 - **Start with Windows**, and optional **close/minimize to tray**.
-- **Single instance** â€” launching again brings the existing window forward.
+- **Single instance** — launching again brings the existing window forward.
 - **Command line and `lighter://` automation** for scripts and Stream Deck.
 - **Quick controls panel** and a per-display tray menu with preset levels.
 - **Start minimized** to the tray, with a matching installer option.
 - **Advanced DDC/CI controls** on supported monitors: contrast, color preset, and input source.
-- **Per-display schedules** â€” multiple time windows, each targeting all displays or a single display, with optional **sunset â†’ sunrise** timing based on your latitude/longitude.
+- **Per-display schedules** — multiple time windows, each targeting all displays or a single display, with optional **sunset → sunrise** timing based on your latitude/longitude.
 - **Diagnostics** report with per-display backend and DDC/CI error details, plus an exportable diagnostics zip with settings and crash logs.
 - **DDC/CI retries** for flaky writes, and **update rollback** if a new build fails to start.
 - **Built-in updater** with SHA-256 checksum verification and Authenticode publisher checks.
@@ -78,8 +78,7 @@ The output is written to `dist\Lighter.exe`.
 Download the latest Windows installer or portable `Lighter.exe` from
 [GitHub Releases](https://github.com/hkaiman/lighter/releases).
 
-Lighter's Windows releases are signed through the
-[SignPath Foundation](https://signpath.io/foundation) open-source code signing program.
+Lighter's Windows releases are signed with a PFX code-signing certificate.
 
 ## Install
 
@@ -121,7 +120,7 @@ lighter://quick
 ```
 
 The installer registers the protocol automatically. For a portable copy, run
-`Lighter.exe --register-uri` once (or use Settings â†’ Integration), and
+`Lighter.exe --register-uri` once (or use Settings → Integration), and
 `Lighter.exe --unregister-uri` to remove it.
 
 ## Updates
@@ -158,79 +157,45 @@ A UI smoke test starts the published app, loads the window, and exits:
 
 ## Code signing
 
-The release workflow supports three signing options. Precedence is **SignPath**, then
-**Azure Artifact Signing**, then a **PFX**.
-
-**Option A: SignPath (recommended for open source)**
-
-Apply to [SignPath](https://signpath.io/foundation), install the SignPath GitHub App, and create
-a project linked to this repository with a signing policy and artifact configuration. A sample
-artifact configuration for the single-exe zip archives is in
-[docs/signpath-artifact-config.xml](docs/signpath-artifact-config.xml).
-
-Repository secrets:
-
-- `SIGNPATH_API_TOKEN`
-- `SIGNPATH_ORGANIZATION_ID`
-- `SIGNPATH_PROJECT_SLUG`
-- `SIGNPATH_SIGNING_POLICY_SLUG`
-- `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG`
-
-The workflow uploads the unsigned exe, waits for SignPath, restores the signed exe, builds the
-installer, and signs the installer the same way.
-
-**Option B: Azure Artifact Signing** (formerly Trusted Signing)
-
-- `AZURE_TENANT_ID`
-- `AZURE_CLIENT_ID`
-- `AZURE_CLIENT_SECRET`
-- `AZURE_SIGNING_ENDPOINT` - for example `https://eus.codesigning.azure.net/`
-- `AZURE_SIGNING_ACCOUNT` - the Artifact Signing account name.
-- `AZURE_SIGNING_PROFILE` - the certificate profile name.
-
-This uses `azure/artifact-signing-action@v2`. The Azure app registration needs the
-**Artifact Signing Certificate Profile Signer** role on the account. OIDC/federated credentials
-are preferable to a client secret for production. See the
-[Azure Artifact Signing documentation](https://learn.microsoft.com/azure/trusted-signing/).
-
-**Option C: PFX certificate**
+The release workflow signs releases with a PFX code-signing certificate using `signtool` and the
+DigiCert RFC 3161 timestamp service. Configure these repository secrets:
 
 - `SIGNING_PFX_BASE64` - base64 of a code-signing `.pfx` file.
 - `SIGNING_PFX_PASSWORD` - its password.
 
-Without any option the release is published unsigned, so Windows SmartScreen may warn on first
-run. Signing happens before the checksums are generated, and the portable exe is signed before
-the installer is built so the embedded executable is signed too.
+Both secrets are required; the release job fails before publishing if either is missing. Signing
+happens before the checksums are generated, and the portable exe is signed before the installer is
+built so the embedded executable is signed too.
 
 ## How it works
 
-- **DDC/CI** â€” Display monitors are enumerated with `EnumDisplayMonitors`, and their
+- **DDC/CI** — Display monitors are enumerated with `EnumDisplayMonitors`, and their
   physical handles are opened through `dxva2.dll`. Brightness is read and written with the
   VCP `0x10` feature (`GetMonitorBrightness` / `SetMonitorBrightness`, with
   `GetVCPFeatureAndVCPFeatureReply` / `SetVCPFeature` as a fallback).
-- **Advanced controls** â€” Where the monitor supports them, contrast (`0x12`), color preset
+- **Advanced controls** — Where the monitor supports them, contrast (`0x12`), color preset
   (`0x14`), and input source (`0x60`) are read and written with the same VCP API. The
   Advanced button appears on each DDC-capable display.
-- **Color** â€” Warmth and optional software gamma dimming use `SetDeviceGammaRamp` per display.
+- **Color** — Warmth and optional software gamma dimming use `SetDeviceGammaRamp` per display.
   Ramps are restored when the app exits. If it is force-killed, a marker file lets the next
   launch reset the ramp before applying the saved settings.
-- **Schedules** â€” Each schedule captures the current level of its target displays, applies the
+- **Schedules** — Each schedule captures the current level of its target displays, applies the
   scheduled level during its window, and restores the captured levels when it ends. Schedule
   changes are not written back as the user's saved brightness.
-- **Updates** â€” The release workflow publishes `Lighter.exe.sha256`. The updater verifies that
+- **Updates** — The release workflow publishes `Lighter.exe.sha256`. The updater verifies that
   checksum and validates Authenticode signatures: signed builds only accept updates signed by
   the same publisher.
-- **WMI** â€” Built-in laptop panels generally do not expose DDC/CI. When a panel is detected
+- **WMI** — Built-in laptop panels generally do not expose DDC/CI. When a panel is detected
   without a physical DDC handle, Lighter matches it by hardware ID and controls it through
   `root\wmi` (`WmiMonitorBrightness` / `WmiMonitorBrightnessMethods`).
-- **Software dimming** â€” When neither backend is available (virtual displays, DDC/CI disabled,
+- **Software dimming** — When neither backend is available (virtual displays, DDC/CI disabled,
   docks or capture paths that drop DDC), Lighter places a click-through black overlay exactly
   over that monitor and scales its opacity with the slider. This darkens the image but cannot
   change a physical backlight.
-- **Settings** â€” Brightness levels are saved to `%LOCALAPPDATA%\Lighter\settings.json` and
+- **Settings** — Brightness levels are saved to `%LOCALAPPDATA%\Lighter\settings.json` and
   keyed by monitor hardware ID. "Start with Windows" registers the app under the current
   user's `Run` key in the registry.
-- **Resilience** â€” A single-instance mutex prevents duplicate copies. On wake from sleep the
+- **Resilience** — A single-instance mutex prevents duplicate copies. On wake from sleep the
   app re-enumerates displays and force-reapplies the saved levels. The Diagnostics window
   shows the active backend and DDC/CI error codes for each display.
 

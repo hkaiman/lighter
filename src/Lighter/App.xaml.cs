@@ -12,6 +12,7 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        KpiTracker.MarkStartup();
         CrashLogger.Initialize();
         var command = CommandParser.Parse(e.Args);
 

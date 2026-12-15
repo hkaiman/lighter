@@ -1,7 +1,7 @@
 # Lighter Adaptive Engine — Product Roadmap
 
 **Status:** Proposal  
-**Baseline:** Lighter v1.23.0  
+**Baseline:** Lighter v1.24.0  
 **Date:** 2026-12-14
 
 ## Why this exists
@@ -241,6 +241,12 @@ Profiles can also be linked to presets for backward compatibility.
     bulk revocation, failed-attempt rate limiting/lockout, built-in mobile web page for status,
     brightness, profiles and blackout, audit log in Diagnostics, LAN-on banner, loopback API
     unchanged, and tests for pairing/expiry/revocation/rate-limit/TLS auth.
+
+- **Phase 10 — Release-gate automation and KPI observability:** shipped in **v1.24.0**.
+  - Delivered: startup-time and working-set/idle-CPU KPI tracking shown in Diagnostics,
+    automated release-gate script (`scripts/release-gate.ps1`) checking version/README
+    consistency, compatibility checksum, build, tests, publish and smoke, and cross-feature
+    precedence/manual-override/paused-context reliability tests.
 
 ## Phased roadmap
 
@@ -564,6 +570,29 @@ transport encryption and strict loopback-by-default tests.
 
 ---
 
+### Phase 10 — Release-gate automation and KPI observability
+
+**Status:** Shipped in v1.24.0.
+
+**Goal:** Make the v2.0 release gate repeatable and measurable while keeping manual hardware validation explicit.
+
+**Scope**
+
+- Capture startup-to-interactive time, working set and idle CPU in Diagnostics against the roadmap targets.
+- Provide `scripts/release-gate.ps1` to verify version/README consistency, compatibility checksums, build, tests, publish and smoke.
+- Add automated precedence/override/paused-context reliability tests across the adaptive engine bands.
+- Keep the real-hardware matrix and sleep/wake/HDR/10-bit sign-off as a manual v2.0 gate.
+
+**Acceptance criteria**
+
+- Release-gate script exits non-zero on version, checksum, build, test, publish or smoke failure.
+- Diagnostics shows KPI values and targets.
+- CI and local releases can run the same automated gate; manual hardware tasks stay documented in `docs/hardware-testing.md`.
+
+**Effort:** 1 session.
+
+---
+
 ### v2.0 release gate — Universal Monitor Management
 
 v2.0 is a release gate, not a new phase: Phase 0–9 complete, real-hardware matrix updated,
@@ -584,8 +613,11 @@ flowchart LR
     P1 --> P7[Phase 7 AI Assistant]
     P5 --> P8[Phase 8 Compatibility + Reliability]
     P6 --> P9[Phase 9 Secure LAN + Mobile]
+    P8 --> P10[Phase 10 Release-gate automation]
+    P9 --> P10
     P8 --> V2[v2.0 Release Gate]
     P9 --> V2
+    P10 --> V2
 ```
 
 Phase 8 compatibility/reliability work can run in parallel with Phase 6 and is required for
@@ -649,4 +681,5 @@ Phase 0 is mandatory. Phases 2 and 3 can run in parallel with 1 once the engine 
 - 2026-12-15 — Phase 7 optional AI rule assistant shipped in v1.21.0.
 - 2026-12-15 — Phase 8 hardware compatibility and reliability hardening shipped in v1.22.1.
 - 2026-12-15 — Phase 9 optional secure LAN and mobile control shipped in v1.23.0.
+- 2026-12-15 — Phase 10 release-gate automation and KPI observability shipped in v1.24.0.
 - 2026-12-15 — v1.22.1 canonical LF checksum hashing for compatibility database.

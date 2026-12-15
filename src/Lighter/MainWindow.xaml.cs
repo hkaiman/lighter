@@ -93,6 +93,7 @@ public partial class MainWindow : Window
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        KpiTracker.MarkInteractive();
         _viewModel.RefreshCommand.Execute(null);
 
         if (_viewModel.StartMinimized && !string.Equals(_startupCommand, "show", StringComparison.OrdinalIgnoreCase))

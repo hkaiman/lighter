@@ -35,6 +35,7 @@ brighten everything at once.
 - **Bundled compatibility database** keyed by hardware ID with model/firmware/connection notes, supported VCPs, color controls, safe brightness ranges, DDC delay/retries, input-source maps, quirks and test results; bundled offline, hash-verified optional updates, and a community submission issue template.
 - **Local REST API** (disabled by default, loopback-only, token-authenticated) for GET status/displays, setting brightness, applying profiles, blackout and SSE events, with PowerShell/curl/Home Assistant/Stream Deck examples in [docs/integrations.md](docs/integrations.md).
 - **Optional secure LAN / phone control** (off by default, explicit opt-in): HTTPS with a local self-signed certificate, one-time pairing code, per-device tokens with revocation, failed-attempt rate limiting, built-in mobile web app, audit log and a visible banner while LAN access is enabled.
+- **Reliability KPI diagnostics and release gate**: startup-to-interactive time, working set and idle CPU appear in Diagnostics against targets; `scripts/release-gate.ps1` checks version/README consistency, compatibility checksum, build, tests, publish and smoke.
 - **Optional AI rule assistant** with offline natural-language templates, JSON preview, strict validation and explicit Apply/Save; optional OpenAI-compatible provider is disabled by default and nothing is sent unless opted in.
 - **Separate settings pages** for Presets, Hotkeys, Schedules, Color, Automation, Ambient, Calibration, Workspaces, Profiles, Rules, Assistant, Integration and Updates, with a scrollable sidebar and Diagnostics.
 - **Reliability safeguards**: session-lock and display-off automation pause, HDR/10-bit mode reporting, compatibility/quirks reporting, sleep/wake and hot-plug refresh, crash/crash-recovery handling and update rollback.
@@ -224,7 +225,7 @@ built so the embedded executable is signed too.
 
 ## Roadmap
 
-Phase 9 of the Adaptive Engine (optional secure LAN/mobile control) shipped in v1.23.0, completing the phased engine work. Phases 8 and 9 included hardware compatibility/reliability hardening and offline-first database/reporting flows. The v2.0 release gate remains: real-hardware matrix validation and reliability KPIs across monitor/dock combinations. Details are in
+Phase 10 of the Adaptive Engine (release-gate automation and KPI observability) shipped in v1.24.0, following Phase 9 (optional secure LAN/mobile control) in v1.23.0 and Phases 0–8. The v2.0 release gate remains: real-hardware matrix validation, sleep/wake/HDR/10-bit sign-off and KPI verification across monitor/dock combinations. Details are in
 [docs/adaptive-engine-roadmap.md](docs/adaptive-engine-roadmap.md).
 
 ## License

@@ -162,10 +162,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _automationTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
         _automationTimer.Tick += (_, _) =>
         {
+            KpiTracker.SampleCpu();
             EvaluateTemporaryDim();
             EvaluateAdaptiveAutomation();
         };
         _automationTimer.Start();
+        KpiTracker.SampleCpu();
 
         _foregroundDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
         _foregroundDebounce.Tick += (_, _) =>
@@ -2810,6 +2812,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         report.AppendLine($"Runtime: {RuntimeInformation.FrameworkDescription}");
         report.AppendLine($"Process: {Environment.ProcessPath}");
         report.AppendLine($"Settings: {SettingsStore.Location}");
+        var kpi = KpiTracker.Snapshot();
+        report.AppendLine(
+            $"KPI: startup={(kpi.Startup.HasValue ? $"{kpi.Startup.Value.TotalMilliseconds:0} ms" : "measuring")}, " +
+            $"workingSet={kpi.WorkingSetMb:0.0} MB, idleCpu={kpi.IdleCpuPercent:0.00}% " +
+            "(targets: <800 ms, <80 MB, <0.5%)");
         report.AppendLine($"Logs: {CrashLogger.LogDirectory}");
         report.AppendLine($"Start with Windows: {StartWithWindows}");
         report.AppendLine($"Tray: close={CloseToTray}, minimize={MinimizeToTray}");

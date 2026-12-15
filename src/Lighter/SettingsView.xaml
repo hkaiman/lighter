@@ -510,6 +510,98 @@
 
                 </ScrollViewer>
 
+                <ScrollViewer x:Name="AmbientPage"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Padding="0,0,4,0"
+                              Visibility="Collapsed">
+                    <Border x:Name="AmbientSection" Padding="16"
+                            CornerRadius="12"
+                            Background="{StaticResource SurfaceBrush}"
+                            BorderBrush="{StaticResource StrokeBrush}"
+                            BorderThickness="1"
+                            Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="Ambient light"
+                                       FontSize="14"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Text="Adapt display brightness to a Windows light sensor, or use the manual room-brightness fallback. Ambient adaptation runs below app profiles and schedules."
+                                       FontSize="11.5"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Margin="0,4,0,10"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding AmbientSensorStatus}"
+                                       FontSize="11"
+                                       Foreground="{StaticResource AccentBrush}"
+                                       Margin="0,0,0,10"
+                                       TextWrapping="Wrap" />
+                            <CheckBox Content="Enable ambient-light adaptation"
+                                      AutomationProperties.Name="Enable ambient light adaptation"
+                                      IsChecked="{Binding AmbientEnabled}"
+                                      Style="{StaticResource LighterCheckBox}" />
+                            <Grid Margin="0,14,0,0">
+                                <TextBlock Text="Room brightness (manual fallback)"
+                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Text="{Binding AmbientRoomBrightnessLabel}"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource AccentBrush}"
+                                           HorizontalAlignment="Right" />
+                            </Grid>
+                            <Slider Margin="0,8,0,0"
+                                    AutomationProperties.Name="Room brightness"
+                                    Style="{StaticResource LighterSlider}"
+                                    Minimum="0"
+                                    Maximum="100"
+                                    Value="{Binding AmbientRoomBrightness, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="Per-display curves: minimum and maximum brightness, plus response (0.25-4; lower is brighter sooner)."
+                                       FontSize="10.5"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Margin="0,10,0,8"
+                                       TextWrapping="Wrap" />
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="62" />
+                                    <ColumnDefinition Width="62" />
+                                    <ColumnDefinition Width="62" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Display" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Column="1" Text="Min %" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Column="2" Text="Max %" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Column="3" Text="Response" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding AmbientCurves}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,0,0,4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="62" />
+                                                <ColumnDefinition Width="62" />
+                                                <ColumnDefinition Width="62" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Label}"
+                                                       VerticalAlignment="Center"
+                                                       FontSize="11"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Margin="0,0,6,0" />
+                                            <TextBox Grid.Column="1" Text="{Binding MinText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsTextBox}" Margin="0,0,5,0" />
+                                            <TextBox Grid.Column="2" Text="{Binding MaxText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsTextBox}" Margin="0,0,5,0" />
+                                            <TextBox Grid.Column="3" Text="{Binding ResponseText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsTextBox}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="No sensor present? The room-brightness slider is used instead. A manual slider or preset change holds briefly, then ambient adaptation resumes."
+                                       FontSize="10.5"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Margin="0,8,0,0"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </ScrollViewer>
+
                 <ScrollViewer x:Name="ProfilesPage"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled"

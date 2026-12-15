@@ -33,6 +33,14 @@ public static class SettingsStore
                     settings.AdaptiveProfiles = new Dictionary<string, AdaptiveProfile>(
                         settings.AdaptiveProfiles ?? new Dictionary<string, AdaptiveProfile>(),
                         StringComparer.OrdinalIgnoreCase);
+                    settings.AmbientCurves = new Dictionary<string, AmbientCurve>(
+                        settings.AmbientCurves ?? new Dictionary<string, AmbientCurve>(),
+                        StringComparer.OrdinalIgnoreCase);
+                    if (!settings.AmbientCurves.ContainsKey("*"))
+                    {
+                        settings.AmbientCurves["*"] = new AmbientCurve();
+                    }
+
                     AdaptiveStarterPack.EnsureSeeded(settings);
 
                     if (settings.Schedules.Count == 0 && settings.ScheduleEnabled)
@@ -60,6 +68,7 @@ public static class SettingsStore
         }
 
         var defaults = new AppSettings();
+        defaults.AmbientCurves["*"] = new AmbientCurve();
         AdaptiveStarterPack.EnsureSeeded(defaults);
         return defaults;
     }

@@ -30,6 +30,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly AutomationOverrideState _manualOverride = new();
     private readonly Dictionary<MonitorViewModel, int> _automationBrightnessRestore = new();
     private readonly Dictionary<MonitorViewModel, int> _automationContrastRestore = new();
+    private readonly AmbientLightService _ambientLight = new();
+    private readonly AmbientBrightnessModel _ambientModel = new();
+    private readonly Dictionary<MonitorViewModel, int> _ambientBrightnessRestore = new();
+    private DateTime _lastAmbientUpdateUtc = DateTime.MinValue;
+    private bool _ambientActive;
+    private bool _ambientEvaluating;
     private readonly string _selfProcessName = Process.GetCurrentProcess().ProcessName;
     private string? _activeAutomationRuleId;
     private string? _activeAutomationProfileName;
@@ -74,6 +80,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _writeQueue = new DisplayWriteQueue<MonitorViewModel>(WriteBrightness, ReportFailure);
         _foregroundWatcher = new ForegroundWatcher();
         _foregroundWatcher.ForegroundChanged += OnForegroundChanged;
+        _ambientLight.LuxChanged += OnAmbientLuxChanged;
+        _ambientLight.Start();
         SyncTrayProfiles();
 
         if (_settings.Presets.Count == 0)
@@ -177,6 +185,20 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         string.IsNullOrWhiteSpace(_adaptiveStatusText) ? Visibility.Collapsed : Visibility.Visible;
 
     public int AdaptiveOverrideSeconds => _settings.AdaptiveOverrideSeconds;
+
+    public bool AmbientEnabled => _settings.AmbientEnabled;
+
+    public int AmbientRoomBrightness => _settings.AmbientRoomBrightness;
+
+    public IReadOnlyDictionary<string, AmbientCurve> AmbientCurves => _settings.AmbientCurves;
+
+    public double? AmbientLastLux => _ambientLight.LastLux;
+
+    public string AmbientSensorStatus => _ambientLight.IsAvailable
+        ? _ambientLight.LastLux is double lux
+            ? $"Light sensor available - last reading {lux:0.#} lux."
+            : "Light sensor available - waiting for a reading."
+        : "No ambient-light sensor detected. Using the manual room-brightness fallback.";
 
     public ObservableCollection<BrightnessPreset> Presets { get; }
 
@@ -1437,6 +1459,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
             Status = "Automatic dimming ended - previous brightness restored.";
         }
+
+        EvaluateAmbient();
     }
 
     private static TimeSpan GetIdleTime()
@@ -1473,6 +1497,31 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         else
         {
             dispatcher.BeginInvoke(Update);
+        }
+    }
+
+    public void ApplyAmbientSettings(bool enabled, int roomBrightness, IReadOnlyDictionary<string, AmbientCurve> curves)
+    {
+        _settings.AmbientEnabled = enabled;
+        _settings.AmbientRoomBrightness = Math.Clamp(roomBrightness, 0, 100);
+        _settings.AmbientCurves = curves.ToDictionary(
+            pair => pair.Key,
+            pair => pair.Value.Clone(),
+            StringComparer.OrdinalIgnoreCase);
+        if (!_settings.AmbientCurves.ContainsKey("*"))
+        {
+            _settings.AmbientCurves["*"] = new AmbientCurve();
+        }
+
+        SaveNow();
+        _ambientModel.Reset();
+        if (!enabled)
+        {
+            DeactivateAmbient();
+        }
+        else
+        {
+            EvaluateAdaptiveAutomation(force: true);
         }
     }
 
@@ -1536,6 +1585,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (context.IsLocked)
         {
             DeactivateAdaptiveAutomation();
+            DeactivateAmbient(updateStatus: false);
             return;
         }
 
@@ -1583,6 +1633,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (rules.Count == 0)
         {
             DeactivateAdaptiveAutomation();
+            EvaluateAmbient();
             return;
         }
 
@@ -1779,12 +1830,174 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    private void OnAmbientLuxChanged(object? sender, double lux)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.CheckAccess())
+        {
+            EvaluateAmbientThrottled();
+        }
+        else
+        {
+            dispatcher.BeginInvoke(new Action(EvaluateAmbientThrottled));
+        }
+    }
+
+    private void EvaluateAmbientThrottled()
+    {
+        var now = DateTime.UtcNow;
+        if ((now - _lastAmbientUpdateUtc).TotalMilliseconds < 700)
+        {
+            return;
+        }
+
+        _lastAmbientUpdateUtc = now;
+        EvaluateAmbient();
+    }
+
+    private void EvaluateAmbient()
+    {
+        if (_ambientEvaluating || _loading || Monitors.Count == 0)
+        {
+            return;
+        }
+
+        _ambientEvaluating = true;
+        try
+        {
+            if (!_settings.AmbientEnabled)
+            {
+                DeactivateAmbient();
+                return;
+            }
+
+            var context = _currentContext ?? CaptureAutomationContext();
+            if (context.IsLocked)
+            {
+                DeactivateAmbient(updateStatus: false);
+                return;
+            }
+
+            if (_manualOverride.IsActive(DateTime.UtcNow)
+                || _activeAutomationProfileName is not null
+                || !string.IsNullOrWhiteSpace(_pinnedProfileName)
+                || _activeSchedules.Count > 0
+                || _tempDimActive)
+            {
+                return;
+            }
+
+            double normalized;
+            string reading;
+
+            if (_ambientLight.IsAvailable)
+            {
+                if (_ambientLight.LastLux is not double lux)
+                {
+                    return;
+                }
+
+                normalized = AmbientLightMapper.NormalizeLux(lux);
+                reading = $"{lux:0.#} lux";
+            }
+            else
+            {
+                normalized = Math.Clamp(_settings.AmbientRoomBrightness, 0, 100) / 100.0;
+                reading = $"room {_settings.AmbientRoomBrightness}%";
+            }
+
+            var updates = new Dictionary<MonitorViewModel, int>();
+            foreach (var monitor in Monitors)
+            {
+                var curve = CurveFor(monitor.SettingsKey);
+                var next = _ambientModel.Update(monitor.SettingsKey, normalized, curve);
+                if (next.HasValue)
+                {
+                    updates[monitor] = Math.Clamp(next.Value, 0, 100);
+                }
+            }
+
+            if (!_ambientActive)
+            {
+                _ambientBrightnessRestore.Clear();
+                foreach (var monitor in Monitors)
+                {
+                    _ambientBrightnessRestore[monitor] = (int)Math.Round(monitor.Percent);
+                }
+
+                _ambientActive = true;
+            }
+
+            if (updates.Count > 0)
+            {
+                FadeTo(updates, persist: false, durationMs: 600);
+                Status = $"Ambient brightness active ({reading}).";
+            }
+        }
+        finally
+        {
+            _ambientEvaluating = false;
+        }
+    }
+
+    private AmbientCurve CurveFor(string monitorKey)
+    {
+        if (_settings.AmbientCurves.TryGetValue(monitorKey, out var exact))
+        {
+            return exact;
+        }
+
+        return _settings.AmbientCurves.TryGetValue("*", out var wildcard) ? wildcard : new AmbientCurve();
+    }
+
+    private void DeactivateAmbient(bool immediate = false, bool updateStatus = true)
+    {
+        if (!_ambientActive && _ambientBrightnessRestore.Count == 0)
+        {
+            _ambientModel.Reset();
+            return;
+        }
+
+        var restore = _ambientBrightnessRestore
+            .Where(entry => Monitors.Contains(entry.Key))
+            .ToDictionary(entry => entry.Key, entry => entry.Value);
+
+        _ambientBrightnessRestore.Clear();
+        _ambientActive = false;
+        _ambientModel.Reset();
+
+        if (restore.Count > 0)
+        {
+            if (immediate)
+            {
+                CancelAllFades();
+                foreach (var entry in restore)
+                {
+                    WriteBrightness(entry.Key, entry.Value);
+                    entry.Key.Device.Percent = entry.Value;
+                }
+            }
+            else
+            {
+                FadeTo(restore, persist: false, durationMs: 300);
+            }
+        }
+
+        if (updateStatus)
+        {
+            Status = "Ambient brightness ended - previous brightness restored.";
+        }
+    }
+
     private void ResetAdaptiveAutomationState()
     {
         _overrideTimer.Stop();
         _manualOverride.Clear();
         _automationBrightnessRestore.Clear();
         _automationContrastRestore.Clear();
+        _ambientBrightnessRestore.Clear();
+        _ambientActive = false;
+        _ambientModel.Reset();
         _activeAutomationRuleId = null;
         _activeAutomationProfileName = null;
         _appliedAutomationSignature = null;
@@ -1793,12 +2006,19 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private void MarkManualOverride()
     {
-        if (_activeAutomationProfileName is null && string.IsNullOrWhiteSpace(_pinnedProfileName))
+        if (_activeAutomationProfileName is null
+            && string.IsNullOrWhiteSpace(_pinnedProfileName)
+            && !_ambientActive)
         {
             return;
         }
 
         var seconds = Math.Clamp(_settings.AdaptiveOverrideSeconds, 5, 3600);
+        if (_ambientActive && _activeAutomationProfileName is null)
+        {
+            _ambientModel.Reset();
+        }
+
         var contextKey = _currentContext is null ? null : BuildAutomationContextKey(_currentContext);
         _manualOverride.Begin(DateTime.UtcNow, TimeSpan.FromSeconds(seconds), contextKey);
         _appliedAutomationSignature = null;
@@ -1856,6 +2076,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             $"Adaptive automation: {(string.IsNullOrWhiteSpace(_adaptiveStatusText) ? "idle" : _adaptiveStatusText)} " +
             $"(pinned={_pinnedProfileName ?? "none"}, appliedProfile={_activeAutomationProfileName ?? "none"}, " +
             $"manualOverride={_manualOverride.IsActive(DateTime.UtcNow)})");
+        report.AppendLine(
+            $"Ambient: enabled={_settings.AmbientEnabled}, {AmbientSensorStatus} " +
+            $"room={_settings.AmbientRoomBrightness}%, lastLux={AmbientLastLux?.ToString("0.#") ?? "none"}");
 
         foreach (var display in resolved.Displays)
         {
@@ -1905,6 +2128,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _foregroundWatcher.ForegroundChanged -= OnForegroundChanged;
         _foregroundWatcher.Dispose();
+        _ambientLight.LuxChanged -= OnAmbientLuxChanged;
+        _ambientLight.Dispose();
+        DeactivateAmbient(immediate: true, updateStatus: false);
         DeactivateAdaptiveAutomation(immediate: true, updateStatus: false);
         _writeQueue.Dispose();
         CancelAllFades();

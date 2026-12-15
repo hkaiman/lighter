@@ -1,7 +1,7 @@
 # Lighter Adaptive Engine — Product Roadmap
 
 **Status:** Proposal  
-**Baseline:** Lighter v1.15.0  
+**Baseline:** Lighter v1.16.0  
 **Date:** 2026-12-14
 
 ## Why this exists
@@ -185,6 +185,13 @@ Profiles can also be linked to presets for backward compatibility.
     preview, and tests for override, stacking, restore and locked contexts.
   - Follow-up: display power-off notification is deferred to the Phase 2 display/power work.
 
+- **Phase 2 — Ambient-light adaptation:** shipped in **v1.16.0**.
+  - Delivered: Windows `LightSensor` integration with no-op fallback when absent, manual room
+    brightness fallback, per-display min/max/response curves, log-lux mapping, deadband
+    hysteresis and EMA smoothing, Ambient settings page, lowest-priority layering beneath app
+    profiles and schedules, diagnostics sensor/lux details, and unit tests for mapping,
+    hysteresis, smoothing and per-monitor curves.
+
 ## Phased roadmap
 
 Each phase ships independently. A phase is only complete when its acceptance criteria, tests and
@@ -261,6 +268,8 @@ detection varies by game; keep it optional.
 ---
 
 ### Phase 2 — Ambient-light adaptation
+
+**Status:** Shipped in v1.16.0.
 
 **Goal:** Match brightness to the room automatically.
 
@@ -478,4 +487,5 @@ Phase 0 is mandatory. Phases 2 and 3 can run in parallel with 1 once the engine 
 - 2026-12-14 — Initial roadmap at v1.13.0.
 - 2026-12-14 — Phase 0 engine foundation shipped in v1.14.0.
 - 2026-12-14 — Phase 1 application-based profiles shipped in v1.15.0.
+- 2026-12-14 — Phase 2 ambient-light adaptation shipped in v1.16.0.
 

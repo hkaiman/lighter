@@ -94,6 +94,11 @@
                                  GroupName="Nav"
                                  Style="{StaticResource NavItem}"
                                  Checked="OnNavChecked" />
+                    <RadioButton Content="Ambient"
+                                 Tag="Ambient"
+                                 GroupName="Nav"
+                                 Style="{StaticResource NavItem}"
+                                 Checked="OnNavChecked" />
                     <RadioButton Content="Profiles"
                                  Tag="Profiles"
                                  GroupName="Nav"

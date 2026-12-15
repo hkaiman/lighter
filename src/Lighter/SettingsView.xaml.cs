@@ -196,6 +196,7 @@ public partial class SettingsView : UserControl
         SchedulesPage.Visibility = section == "Schedules" ? Visibility.Visible : Visibility.Collapsed;
         ColorPage.Visibility = section == "Color" ? Visibility.Visible : Visibility.Collapsed;
         AutomationPage.Visibility = section == "Automation" ? Visibility.Visible : Visibility.Collapsed;
+        AmbientPage.Visibility = section == "Ambient" ? Visibility.Visible : Visibility.Collapsed;
         ProfilesPage.Visibility = section == "Profiles" ? Visibility.Visible : Visibility.Collapsed;
         RulesPage.Visibility = section == "Rules" ? Visibility.Visible : Visibility.Collapsed;
         IntegrationPage.Visibility = section == "Integration" ? Visibility.Visible : Visibility.Collapsed;
@@ -208,6 +209,7 @@ public partial class SettingsView : UserControl
             "Schedules" => SchedulesPage,
             "Color" => ColorPage,
             "Automation" => AutomationPage,
+            "Ambient" => AmbientPage,
             "Profiles" => ProfilesPage,
             "Rules" => RulesPage,
             "Integration" => IntegrationPage,

@@ -290,3 +290,91 @@ public sealed class RuleEditorViewModel : INotifyPropertyChanged
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
+
+public sealed class AmbientCurveEditorViewModel : INotifyPropertyChanged
+{
+    private string _label;
+    private string _minText;
+    private string _maxText;
+    private string _responseText;
+
+    public AmbientCurveEditorViewModel(string key, string label, AmbientCurve? curve)
+    {
+        Key = key;
+        _label = label;
+        IsExplicit = curve is not null;
+        var source = curve ?? new AmbientCurve();
+        _minText = source.MinPercent.ToString(CultureInfo.InvariantCulture);
+        _maxText = source.MaxPercent.ToString(CultureInfo.InvariantCulture);
+        _responseText = source.Response.ToString("0.###", CultureInfo.InvariantCulture);
+    }
+
+    public string Key { get; }
+
+    public bool IsExplicit { get; }
+
+    public string Label
+    {
+        get => _label;
+        set
+        {
+            if (_label == value)
+            {
+                return;
+            }
+
+            _label = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string MinText
+    {
+        get => _minText;
+        set
+        {
+            if (_minText == value)
+            {
+                return;
+            }
+
+            _minText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string MaxText
+    {
+        get => _maxText;
+        set
+        {
+            if (_maxText == value)
+            {
+                return;
+            }
+
+            _maxText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string ResponseText
+    {
+        get => _responseText;
+        set
+        {
+            if (_responseText == value)
+            {
+                return;
+            }
+
+            _responseText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private void OnPropertyChanged([CallerMemberName] string? name = null)
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}

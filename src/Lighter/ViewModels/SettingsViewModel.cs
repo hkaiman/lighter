@@ -38,6 +38,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private double _idleDimMinutes;
     private double _idleDimPercent;
     private string _overrideSecondsText = "60";
+    private bool _ambientEnabled;
+    private double _ambientRoomBrightness;
+    private string _ambientSensorStatus = string.Empty;
     private string _validationMessage = string.Empty;
     private string _updateStatus = string.Empty;
     private bool _isChecking;
@@ -68,10 +71,15 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _idleDimMinutes = main.IdleDimMinutes;
         _idleDimPercent = main.IdleDimPercent;
         _overrideSecondsText = main.AdaptiveOverrideSeconds.ToString(CultureInfo.InvariantCulture);
+        _ambientEnabled = main.AmbientEnabled;
+        _ambientRoomBrightness = main.AmbientRoomBrightness;
+        _ambientSensorStatus = main.AmbientSensorStatus;
         AdaptiveProfiles = new ObservableCollection<ProfileEditorViewModel>();
         AdaptiveRules = new ObservableCollection<RuleEditorViewModel>();
         ProfileNames = new ObservableCollection<string>();
+        AmbientCurves = new ObservableCollection<AmbientCurveEditorViewModel>();
         LoadAdaptiveEditors();
+        LoadAmbientCurves();
 
         AddProfileCommand = new RelayCommand(() =>
         {
@@ -224,6 +232,44 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     public ObservableCollection<RuleEditorViewModel> AdaptiveRules { get; }
 
     public ObservableCollection<string> ProfileNames { get; }
+
+    public ObservableCollection<AmbientCurveEditorViewModel> AmbientCurves { get; }
+
+    public bool AmbientEnabled
+    {
+        get => _ambientEnabled;
+        set
+        {
+            if (_ambientEnabled == value)
+            {
+                return;
+            }
+
+            _ambientEnabled = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public double AmbientRoomBrightness
+    {
+        get => _ambientRoomBrightness;
+        set
+        {
+            var clamped = Math.Clamp(value, 0, 100);
+            if (Math.Abs(_ambientRoomBrightness - clamped) < 0.01)
+            {
+                return;
+            }
+
+            _ambientRoomBrightness = clamped;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(AmbientRoomBrightnessLabel));
+        }
+    }
+
+    public string AmbientRoomBrightnessLabel => $"{Math.Round(_ambientRoomBrightness):0}%";
+
+    public string AmbientSensorStatus => _ambientSensorStatus;
 
     public string OverrideSecondsText
     {
@@ -640,7 +686,43 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             profile.EnsureTargets(choices);
         }
 
+        EnsureAmbientCurves();
+        _ambientSensorStatus = _main.AmbientSensorStatus;
+        OnPropertyChanged(nameof(AmbientSensorStatus));
         RebuildProfileNames();
+    }
+
+    private void LoadAmbientCurves()
+    {
+        AmbientCurves.Clear();
+        var wildcard = _main.AmbientCurves.TryGetValue("*", out var fallback) ? fallback : new AmbientCurve();
+        AmbientCurves.Add(new AmbientCurveEditorViewModel("*", "All displays (default)", wildcard));
+        EnsureAmbientCurves();
+    }
+
+    private void EnsureAmbientCurves()
+    {
+        var choices = TargetChoices();
+        var fallback = _main.AmbientCurves.TryGetValue("*", out var wildcard) ? wildcard : new AmbientCurve();
+
+        foreach (var key in _main.AmbientCurves.Keys)
+        {
+            if (!choices.Any(choice => string.Equals(choice.Key, key, StringComparison.OrdinalIgnoreCase)))
+            {
+                choices.Add((key, key));
+            }
+        }
+
+        foreach (var (key, label) in choices)
+        {
+            if (AmbientCurves.Any(existing => string.Equals(existing.Key, key, StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
+            _main.AmbientCurves.TryGetValue(key, out var explicitCurve);
+            AmbientCurves.Add(new AmbientCurveEditorViewModel(key, label, explicitCurve ?? fallback));
+        }
     }
 
     private void LoadAdaptiveEditors()
@@ -727,6 +809,55 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         AdaptiveProfiles.Add(new ProfileEditorViewModel(profile, TargetChoices()));
         RebuildProfileNames();
     }
+
+    private bool TryBuildAmbient(out int roomBrightness, out Dictionary<string, AmbientCurve> curves, out string error)
+    {
+        roomBrightness = (int)Math.Round(Math.Clamp(_ambientRoomBrightness, 0, 100));
+        curves = new Dictionary<string, AmbientCurve>(StringComparer.OrdinalIgnoreCase);
+        error = string.Empty;
+
+        var parsed = new List<(string Key, AmbientCurve Curve, bool Explicit)>();
+        foreach (var row in AmbientCurves)
+        {
+            if (!int.TryParse(row.MinText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var min)
+                || !int.TryParse(row.MaxText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var max)
+                || min < 0 || min > 100 || max < 0 || max > 100 || min > max)
+            {
+                error = $"Ambient curve \"{row.Label}\" needs min/max values from 0 to 100 with min <= max.";
+                return false;
+            }
+
+            if (!double.TryParse(row.ResponseText.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var response)
+                || response < 0.25
+                || response > 4.0)
+            {
+                error = $"Ambient curve \"{row.Label}\" response must be between 0.25 and 4.";
+                return false;
+            }
+
+            parsed.Add((row.Key, new AmbientCurve { MinPercent = min, MaxPercent = max, Response = response }, row.IsExplicit));
+        }
+
+        var wildcard = parsed.FirstOrDefault(item => item.Key == "*").Curve ?? new AmbientCurve();
+        curves["*"] = wildcard;
+
+        foreach (var item in parsed.Where(item => item.Key != "*"))
+        {
+            if (!item.Explicit && SameCurve(item.Curve, wildcard))
+            {
+                continue;
+            }
+
+            curves[item.Key] = item.Curve;
+        }
+
+        return true;
+    }
+
+    private static bool SameCurve(AmbientCurve left, AmbientCurve right)
+        => left.MinPercent == right.MinPercent
+           && left.MaxPercent == right.MaxPercent
+           && Math.Abs(left.Response - right.Response) < 0.0001;
 
     private bool TryBuildAdaptive(
         out List<AdaptiveProfile> profiles,
@@ -932,6 +1063,11 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             return false;
         }
 
+        if (!TryBuildAmbient(out var ambientRoomBrightness, out var ambientCurves, out error))
+        {
+            return false;
+        }
+
         _main.ApplySettings(
             Presets,
             _masterUp,
@@ -948,6 +1084,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             IdleDimEnabled,
             (int)Math.Round(IdleDimMinutes),
             (int)Math.Round(IdleDimPercent));
+        _main.ApplyAmbientSettings(AmbientEnabled, ambientRoomBrightness, ambientCurves);
         _main.ApplyAdaptiveSettings(adaptiveProfiles, adaptiveRules, overrideSeconds);
 
         return true;

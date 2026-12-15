@@ -18,6 +18,9 @@ public sealed class AppSettings
     public Dictionary<string, AdaptiveProfile> AdaptiveProfiles { get; set; } = new();
     public bool AdaptiveSeedApplied { get; set; }
     public int AdaptiveOverrideSeconds { get; set; } = 60;
+    public bool AmbientEnabled { get; set; }
+    public int AmbientRoomBrightness { get; set; } = 50;
+    public Dictionary<string, AmbientCurve> AmbientCurves { get; set; } = new();
     public string HotkeyMasterUp { get; set; } = "Ctrl+Alt+Up";
     public string HotkeyMasterDown { get; set; } = "Ctrl+Alt+Down";
     public string HotkeyToggleWindow { get; set; } = "Ctrl+Alt+L";

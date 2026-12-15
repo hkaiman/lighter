@@ -263,7 +263,7 @@ public partial class MainWindow : Window
 
         if (isSettings)
         {
-            if (section is "Profiles" or "Rules")
+            if (section is "Profiles" or "Rules" or "Ambient")
             {
                 _settingsViewModel.SyncAdaptiveEditors();
             }

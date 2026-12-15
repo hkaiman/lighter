@@ -1,7 +1,7 @@
 # Lighter Adaptive Engine — Product Roadmap
 
 **Status:** Proposal  
-**Baseline:** Lighter v1.22.1  
+**Baseline:** Lighter v1.23.0  
 **Date:** 2026-12-14
 
 ## Why this exists
@@ -234,6 +234,13 @@ Profiles can also be linked to presets for backward compatibility.
     redacted "Compatibility report" copy in Diagnostics, HDR/10-bit reporting via DisplayConfig,
     display power-off pause via `GUID_CONSOLE_DISPLAY_STATE` plus lock pause, dock-storm and
     precedence/reliability tests, hardware test matrix updates, and README feature refresh.
+
+- **Phase 9 — Secure local-network and mobile control (optional):** shipped in **v1.23.0**.
+  - Delivered: separate opt-in LAN listener (never started by default), HTTPS with a per-run
+    self-signed certificate, one-time pairing codes, per-device token hashes with individual and
+    bulk revocation, failed-attempt rate limiting/lockout, built-in mobile web page for status,
+    brightness, profiles and blackout, audit log in Diagnostics, LAN-on banner, loopback API
+    unchanged, and tests for pairing/expiry/revocation/rate-limit/TLS auth.
 
 ## Phased roadmap
 
@@ -527,6 +534,8 @@ automated validation and conservative defaults.
 
 ### Phase 9 — Secure local-network and mobile control (optional)
 
+**Status:** Shipped in v1.23.0.
+
 **Goal:** Let trusted phones and local tools control Lighter over the LAN without weakening
 the loopback-only security of Phase 6.
 
@@ -639,4 +648,5 @@ Phase 0 is mandatory. Phases 2 and 3 can run in parallel with 1 once the engine 
 - 2026-12-15 — Phase 6 local REST API and SSE events shipped in v1.20.0.
 - 2026-12-15 — Phase 7 optional AI rule assistant shipped in v1.21.0.
 - 2026-12-15 — Phase 8 hardware compatibility and reliability hardening shipped in v1.22.1.
+- 2026-12-15 — Phase 9 optional secure LAN and mobile control shipped in v1.23.0.
 - 2026-12-15 — v1.22.1 canonical LF checksum hashing for compatibility database.

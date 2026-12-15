@@ -56,6 +56,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private string _aiProviderEndpoint = string.Empty;
     private string _aiProviderModel = string.Empty;
     private string _aiProviderApiKey = string.Empty;
+    private bool _lanEnabled;
+    private string _lanPortText = "47821";
     private readonly AiAssistantService _aiAssistant = new();
     private string _validationMessage = string.Empty;
     private string _updateStatus = string.Empty;
@@ -105,6 +107,28 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _aiProviderEndpoint = main.AiProviderEndpoint;
         _aiProviderModel = main.AiProviderModel;
         _aiProviderApiKey = main.AiProviderApiKey;
+        _lanEnabled = main.LanEnabled;
+        _lanPortText = main.LanPort.ToString(CultureInfo.InvariantCulture);
+        LanDevices = new ObservableCollection<LanPairedDevice>(main.PairedLanDevices);
+        GenerateLanPairingCodeCommand = new RelayCommand(() =>
+        {
+            _main.GenerateLanPairingCode();
+            OnPropertyChanged(nameof(LanPairingCodeText));
+            OnPropertyChanged(nameof(LanStatusText));
+        });
+        RevokeLanDeviceCommand = new RelayCommand<LanPairedDevice>(device =>
+        {
+            if (device is not null)
+            {
+                _main.RevokeLanDevice(device.Id);
+                RefreshLanDevices();
+            }
+        });
+        RevokeAllLanCommand = new RelayCommand(() =>
+        {
+            _main.RevokeAllLanDevices();
+            RefreshLanDevices();
+        });
         ProposeCommand = new RelayCommand(() => _ = ProposeAsync());
         ApplyProposalCommand = new RelayCommand(ApplyProposal, () => _pendingProposal is not null);
         DiscardProposalCommand = new RelayCommand(DiscardProposal);
@@ -462,6 +486,60 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     public string ApiStatusText => _main.ApiStatusText;
 
     public RelayCommand GenerateApiTokenCommand { get; }
+
+    public RelayCommand GenerateLanPairingCodeCommand { get; }
+
+    public RelayCommand<LanPairedDevice> RevokeLanDeviceCommand { get; }
+
+    public RelayCommand RevokeAllLanCommand { get; }
+
+    public ObservableCollection<LanPairedDevice> LanDevices { get; }
+
+    public bool LanEnabled
+    {
+        get => _lanEnabled;
+        set
+        {
+            if (_lanEnabled == value)
+            {
+                return;
+            }
+
+            _lanEnabled = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string LanPortText
+    {
+        get => _lanPortText;
+        set
+        {
+            if (_lanPortText == value)
+            {
+                return;
+            }
+
+            _lanPortText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string LanStatusText => _main.LanStatusText;
+
+    public string LanPairingCodeText => _main.LanPairingCodeText;
+
+    private void RefreshLanDevices()
+    {
+        LanDevices.Clear();
+        foreach (var device in _main.PairedLanDevices)
+        {
+            LanDevices.Add(device);
+        }
+
+        OnPropertyChanged(nameof(LanStatusText));
+        OnPropertyChanged(nameof(LanPairingCodeText));
+    }
 
     public RelayCommand ProposeCommand { get; }
 
@@ -1041,6 +1119,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _ambientSensorStatus = _main.AmbientSensorStatus;
         OnPropertyChanged(nameof(AmbientSensorStatus));
         OnPropertyChanged(nameof(ApiStatusText));
+        RefreshLanDevices();
         RebuildProfileNames();
     }
 
@@ -1642,6 +1721,14 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             }
         }
 
+        if (!int.TryParse(LanPortText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var lanPort)
+            || lanPort < 1024
+            || lanPort > 65535)
+        {
+            error = "LAN port must be between 1024 and 65535.";
+            return false;
+        }
+
         _main.ApplySettings(
             Presets,
             _masterUp,
@@ -1664,6 +1751,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _main.ApplyCalibrationSettings(CalibrationEnabled, calibrationProfile);
         _main.ApplyApiSettings(ApiEnabled, apiPort, ApiToken);
         _main.ApplyAiSettings(AiProviderEnabled, AiProviderEndpoint, AiProviderModel, AiProviderApiKey);
+        _main.ApplyLanSettings(LanEnabled, lanPort);
+        RefreshLanDevices();
 
         return true;
     }

@@ -96,6 +96,27 @@ Invoke-RestMethod "http://127.0.0.1:47820/v1/blackout" -Method Post -Headers $h 
   -ContentType "application/json" -Body '{"enabled":true}'
 ```
 
+## Optional secure LAN / phone control (Phase 9)
+
+LAN access is a **separate, explicit opt-in** from the loopback API. The loopback service keeps
+using the single static token; the LAN listener uses HTTPS with a local self-signed certificate
+and per-device pairing tokens.
+
+1. Open **Settings -> Integration -> Local network / phone control**.
+2. Enable LAN access (default port `47821`) and press **Generate pairing code**.
+3. On your phone, open the HTTPS URL shown in the status line (for example
+   `https://192.168.1.20:47821/`) and accept the local certificate warning once.
+4. Enter the 6-digit one-time code and a device name, then press **Pair**.
+
+The built-in mobile page shows status, all-display brightness, profiles and blackout. Paired
+devices can be revoked individually or all at once in Settings. Failed auth attempts are
+rate-limited, and API calls are recorded in a short in-memory audit log shown in Diagnostics.
+The Displays page shows a banner while LAN access is enabled.
+
+The LAN listener binds `0.0.0.0` **only when you explicitly enable it in Settings**. It is never
+started by default and no cloud account or tunnel is required. Keep it off on untrusted
+networks, and revoke devices you no longer use.
+
 ## Security notes
 
 - Keep the API disabled unless you need it.

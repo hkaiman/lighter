@@ -283,6 +283,19 @@
                             </Border>
 
                             <Border Margin="0,0,0,12"
+                                    Padding="12,10"
+                                    CornerRadius="12"
+                                    Background="{StaticResource SurfaceBrush}"
+                                    BorderBrush="{StaticResource AccentBrush}"
+                                    BorderThickness="1"
+                                    Visibility="{Binding LanBannerVisibility}">
+                                <TextBlock Text="{Binding LanStatusText}"
+                                           FontSize="11.5"
+                                           Foreground="{StaticResource AccentBrush}"
+                                           TextWrapping="Wrap" />
+                            </Border>
+
+                            <Border Margin="0,0,0,12"
                                     Padding="14"
                                     CornerRadius="16"
                                     Background="{StaticResource SurfaceBrush}"

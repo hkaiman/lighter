@@ -48,6 +48,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly Dictionary<MonitorViewModel, int> _blackoutRestore = new();
     private bool _blackoutActive;
     private string _apiStatusText = "Local API disabled.";
+    private readonly LanAccessService _lanAccess;
+    private LocalApiService? _lanApi;
+    private readonly List<string> _lanAudit = new();
+    private string _lanStatusText = "LAN access disabled (opt-in only).";
+    private string _lanPairingCodeText = string.Empty;
     private string? _activeAutomationRuleId;
     private string? _activeAutomationProfileName;
     private string? _appliedAutomationSignature;
@@ -88,6 +93,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public MainViewModel()
     {
         _settings = SettingsStore.Load();
+        _lanAccess = new LanAccessService(_settings.LanDevices, OnLanPairedDevicesChanged);
         _writeQueue = new DisplayWriteQueue<MonitorViewModel>(WriteBrightness, ReportFailure);
         _foregroundWatcher = new ForegroundWatcher();
         _foregroundWatcher.ForegroundChanged += OnForegroundChanged;
@@ -177,6 +183,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
         StartLocalApi();
+        StartLanApi();
 
         _ = CheckForUpdatesAsync();
     }
@@ -234,6 +241,18 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public string ApiToken => _settings.ApiToken;
 
     public bool ApiEnabled => _settings.ApiEnabled;
+
+    public bool LanEnabled => _settings.LanEnabled;
+
+    public int LanPort => _settings.LanPort;
+
+    public IReadOnlyList<LanPairedDevice> PairedLanDevices => _lanAccess.Devices;
+
+    public string LanStatusText => _lanStatusText;
+
+    public string LanPairingCodeText => _lanPairingCodeText;
+
+    public Visibility LanBannerVisibility => _settings.LanEnabled ? Visibility.Visible : Visibility.Collapsed;
 
     public bool AiProviderEnabled => _settings.AiProviderEnabled;
 
@@ -1593,6 +1612,126 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    public void ApplyLanSettings(bool enabled, int port)
+    {
+        _settings.LanEnabled = enabled;
+        _settings.LanPort = Math.Clamp(port, 1024, 65535);
+        SaveNow();
+        StartLanApi();
+        OnPropertyChanged(nameof(LanEnabled));
+        OnPropertyChanged(nameof(LanPort));
+        OnPropertyChanged(nameof(LanBannerVisibility));
+    }
+
+    public string GenerateLanPairingCode()
+    {
+        var code = _lanAccess.GeneratePairingCode();
+        _lanPairingCodeText = $"Pairing code: {code} (valid 5 minutes, one use)";
+        OnPropertyChanged(nameof(LanPairingCodeText));
+        return code;
+    }
+
+    public void RevokeLanDevice(string deviceId)
+    {
+        _lanAccess.Revoke(deviceId);
+    }
+
+    public void RevokeAllLanDevices()
+    {
+        _lanAccess.RevokeAll();
+    }
+
+    private void OnLanPairedDevicesChanged(IReadOnlyList<LanPairedDevice> devices)
+    {
+        _settings.LanDevices = devices.Select(device => device.Clone()).ToList();
+        SaveNow();
+        OnPropertyChanged(nameof(PairedLanDevices));
+        UpdateLanStatus();
+    }
+
+    private void StartLanApi()
+    {
+        StopLanApi();
+
+        if (!_settings.LanEnabled)
+        {
+            _lanStatusText = "LAN access disabled (opt-in only). The loopback API remains separate.";
+            OnPropertyChanged(nameof(LanStatusText));
+            return;
+        }
+
+        try
+        {
+            var backend = new LocalApiBackend
+            {
+                GetStatusJson = BuildApiStatusJson,
+                GetDisplaysJson = BuildApiDisplaysJson,
+                SetBrightness = ApiSetBrightness,
+                ApplyProfile = ApiApplyProfile,
+                SetBlackout = ApiSetBlackout,
+                Audit = AddLanAudit
+            };
+            var certificate = LanCertificateService.Create();
+            var service = LocalApiService.CreateLan(_settings.LanPort, _lanAccess, backend, certificate);
+            if (service.Start())
+            {
+                _lanApi = service;
+                UpdateLanStatus();
+            }
+            else
+            {
+                service.Dispose();
+                _lanStatusText = $"LAN access could not bind port {_settings.LanPort}. Existing app features remain available.";
+                OnPropertyChanged(nameof(LanStatusText));
+            }
+        }
+        catch
+        {
+            _lanStatusText = "LAN access could not start. Existing app features remain available.";
+            OnPropertyChanged(nameof(LanStatusText));
+        }
+    }
+
+    private void StopLanApi()
+    {
+        _lanApi?.Dispose();
+        _lanApi = null;
+    }
+
+    private void UpdateLanStatus()
+    {
+        if (!_settings.LanEnabled)
+        {
+            _lanStatusText = "LAN access disabled (opt-in only). The loopback API remains separate.";
+        }
+        else if (_lanApi is null)
+        {
+            _lanStatusText = $"LAN access could not bind port {_settings.LanPort}. Existing app features remain available.";
+        }
+        else
+        {
+            var urls = LanCertificateService.GetUrls(_lanApi.Port);
+            _lanStatusText = $"LAN access enabled at {string.Join(", ", urls)} (HTTPS, paired devices only, {PairedLanDevices.Count} paired). "
+                + "Accept the local certificate warning once; generate a pairing code in Settings, then open the URL on your phone.";
+        }
+
+        OnPropertyChanged(nameof(LanStatusText));
+        OnPropertyChanged(nameof(LanBannerVisibility));
+        OnPropertyChanged(nameof(PairedLanDevices));
+    }
+
+    private void AddLanAudit(string line)
+    {
+        lock (_lanAudit)
+        {
+            _lanAudit.Insert(0, $"{DateTime.Now:HH:mm:ss} {line}");
+            if (_lanAudit.Count > 50)
+            {
+                _lanAudit.RemoveAt(_lanAudit.Count - 1);
+            }
+        }
+    }
+
     public void ApplyAiSettings(bool providerEnabled, string endpoint, string model, string apiKey)
     {
         _settings.AiProviderEnabled = providerEnabled;
@@ -1678,6 +1817,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             ambientEnabled = _settings.AmbientEnabled,
             calibrationEnabled = _settings.CalibrationEnabled,
             api = "loopback",
+            presets = Presets.Select(preset => preset.Name).ToList(),
             displays = Monitors.Select(monitor => new
             {
                 number = monitor.Number,
@@ -2702,6 +2842,16 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         report.AppendLine(
             $"Workspace: active={_activeWorkspace?.Name ?? "none"}, known={_settings.Workspaces.Count}, " +
             $"signature={ContextService.BuildTopology(Monitors)}, prompt={_workspacePromptVisible}");
+        report.AppendLine(
+            $"LAN access: enabled={_settings.LanEnabled}, port={_settings.LanPort}, paired={PairedLanDevices.Count}, " +
+            $"running={_lanApi is not null}; {_lanStatusText}");
+        lock (_lanAudit)
+        {
+            foreach (var entry in _lanAudit.Take(10))
+            {
+                report.AppendLine($"  LAN audit: {entry}");
+            }
+        }
 
         foreach (var display in resolved.Displays)
         {
@@ -2779,6 +2929,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _automationTimer.Stop();
         _foregroundDebounce.Stop();
         _overrideTimer.Stop();
+        StopLanApi();
         StopLocalApi();
         Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _foregroundWatcher.ForegroundChanged -= OnForegroundChanged;

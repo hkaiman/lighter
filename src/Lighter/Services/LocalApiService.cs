@@ -1,7 +1,10 @@
 using System.Collections.Concurrent;
 using System.IO;
 using System.Net;
+using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -17,6 +20,7 @@ public sealed class LocalApiBackend
     public required Func<string?, int, ApiCommandResult> SetBrightness { get; init; }
     public required Func<string, ApiCommandResult> ApplyProfile { get; init; }
     public required Func<bool, ApiCommandResult> SetBlackout { get; init; }
+    public Action<string>? Audit { get; init; }
 
     public event EventHandler? StateChanged;
 
@@ -29,6 +33,8 @@ public sealed class LocalApiService : IDisposable
 
     private readonly LocalApiBackend _backend;
     private readonly string _token;
+    private readonly LanAccessService? _lanAccess;
+    private readonly X509Certificate2? _serverCertificate;
     private readonly int _requestedPort;
     private readonly ConcurrentDictionary<StreamWriter, byte> _eventStreams = new();
     private TcpListener? _listener;
@@ -36,10 +42,29 @@ public sealed class LocalApiService : IDisposable
     private bool _disposed;
 
     public LocalApiService(int port, string token, LocalApiBackend backend)
+        : this(port, token, backend, null, null)
+    {
+    }
+
+    public static LocalApiService CreateLan(
+        int port,
+        LanAccessService lanAccess,
+        LocalApiBackend backend,
+        X509Certificate2 certificate)
+        => new(port, string.Empty, backend, lanAccess, certificate);
+
+    private LocalApiService(
+        int port,
+        string token,
+        LocalApiBackend backend,
+        LanAccessService? lanAccess,
+        X509Certificate2? serverCertificate)
     {
         _requestedPort = port;
         _token = token;
         _backend = backend;
+        _lanAccess = lanAccess;
+        _serverCertificate = serverCertificate;
     }
 
     public int Port { get; private set; }
@@ -57,11 +82,12 @@ public sealed class LocalApiService : IDisposable
 
         try
         {
-            var listener = new TcpListener(IPAddress.Loopback, _requestedPort);
+            var bindAddress = _lanAccess is null ? IPAddress.Loopback : IPAddress.Any;
+            var listener = new TcpListener(bindAddress, _requestedPort);
             listener.Start();
             _listener = listener;
             Port = ((IPEndPoint)listener.LocalEndpoint).Port;
-            BoundAddress = IPAddress.Loopback;
+            BoundAddress = bindAddress;
             _cancellation = new CancellationTokenSource();
             _backend.StateChanged += OnStateChanged;
             _ = AcceptLoopAsync(listener, _cancellation.Token);
@@ -100,7 +126,22 @@ public sealed class LocalApiService : IDisposable
             try
             {
                 client.NoDelay = true;
-                await using var stream = client.GetStream();
+                var remote = (client.Client.RemoteEndPoint as IPEndPoint)?.Address;
+                var network = client.GetStream();
+                Stream stream = network;
+                if (_serverCertificate is not null)
+                {
+                    var ssl = new SslStream(network, false);
+                    await ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
+                    {
+                        ServerCertificate = _serverCertificate,
+                        ClientCertificateRequired = false,
+                        EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13
+                    }, cancellationToken);
+                    stream = ssl;
+                }
+
+                using var streamScope = stream;
                 using var reader = new StreamReader(stream, Encoding.UTF8, false, 1024, leaveOpen: true);
                 using var writer = new StreamWriter(stream, new UTF8Encoding(false), 1024, leaveOpen: true)
                 {
@@ -148,15 +189,9 @@ public sealed class LocalApiService : IDisposable
                     query = target[(question + 1)..];
                 }
 
-                if (!IsAuthorized(headers, query))
+                if (_lanAccess is not null && _lanAccess.IsRateLimited(remote, out _))
                 {
-                    await WriteJsonAsync(writer, 401, "{\"error\":\"unauthorized\"}", cancellationToken);
-                    return;
-                }
-
-                if (path.Equals("/v1/events", StringComparison.OrdinalIgnoreCase) && method == "GET")
-                {
-                    await HandleEventsAsync(writer, cancellationToken);
+                    await WriteJsonAsync(writer, 429, "{\"error\":\"rate limited\"}", cancellationToken);
                     return;
                 }
 
@@ -180,6 +215,48 @@ public sealed class LocalApiService : IDisposable
                     }
 
                     body = new string(buffer, 0, offset);
+                }
+
+                if (path.Equals("/", StringComparison.OrdinalIgnoreCase) && method == "GET" && _lanAccess is not null)
+                {
+                    await WriteHtmlAsync(writer, LanWebApp.Html, cancellationToken);
+                    return;
+                }
+
+                if (path.Equals("/v1/pair", StringComparison.OrdinalIgnoreCase) && method == "POST")
+                {
+                    await HandlePairAsync(writer, body, remote, cancellationToken);
+                    return;
+                }
+
+                string? deviceName = null;
+                if (_lanAccess is null)
+                {
+                    if (!IsAuthorized(headers, query))
+                    {
+                        await WriteJsonAsync(writer, 401, "{\"error\":\"unauthorized\"}", cancellationToken);
+                        return;
+                    }
+                }
+                else
+                {
+                    var supplied = ExtractSuppliedToken(headers, query);
+                    if (!_lanAccess.ValidateToken(supplied, out deviceName))
+                    {
+                        _lanAccess.RecordFailure(remote);
+                        await WriteJsonAsync(writer, 401, "{\"error\":\"unauthorized\"}", cancellationToken);
+                        return;
+                    }
+
+                    _lanAccess.RecordSuccess(remote);
+                }
+
+                _backend.Audit?.Invoke($"{method} {path} from {remote} ({deviceName ?? "opportunistic"})");
+
+                if (path.Equals("/v1/events", StringComparison.OrdinalIgnoreCase) && method == "GET")
+                {
+                    await HandleEventsAsync(writer, cancellationToken);
+                    return;
                 }
 
                 if (path.Equals("/v1/status", StringComparison.OrdinalIgnoreCase) && method == "GET")
@@ -218,6 +295,52 @@ public sealed class LocalApiService : IDisposable
             {
                 // malformed or disconnected clients are isolated from the app
             }
+        }
+    }
+
+    private async Task HandlePairAsync(StreamWriter writer, string body, IPAddress? remote, CancellationToken cancellationToken)
+    {
+        if (_lanAccess is null)
+        {
+            await WriteJsonAsync(writer, 404, "{\"error\":\"pairing is only available on the opt-in LAN listener\"}", cancellationToken);
+            return;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("code", out var codeElement)
+                || codeElement.ValueKind != JsonValueKind.String)
+            {
+                await WriteJsonAsync(writer, 400, "{\"error\":\"code is required\"}", cancellationToken);
+                return;
+            }
+
+            var deviceName = root.TryGetProperty("deviceName", out var nameElement) && nameElement.ValueKind == JsonValueKind.String
+                ? nameElement.GetString()
+                : "Phone";
+            var result = _lanAccess.TryPair(codeElement.GetString(), deviceName);
+            if (!result.Success)
+            {
+                _lanAccess.RecordFailure(remote);
+                _backend.Audit?.Invoke($"PAIR from {remote} failed");
+                await WriteJsonAsync(writer, 401, "{\"error\":\"invalid or expired pairing code\"}", cancellationToken);
+                return;
+            }
+
+            _lanAccess.RecordSuccess(remote);
+            _backend.Audit?.Invoke($"PAIR from {remote} device={deviceName}");
+            await WriteJsonAsync(
+                writer,
+                200,
+                JsonSerializer.Serialize(new { deviceId = result.DeviceId, token = result.Token }),
+                cancellationToken);
+        }
+        catch (JsonException)
+        {
+            await WriteJsonAsync(writer, 400, "{\"error\":\"invalid json\"}", cancellationToken);
         }
     }
 
@@ -365,11 +488,14 @@ public sealed class LocalApiService : IDisposable
 
     private bool IsAuthorized(Dictionary<string, string> headers, string query)
     {
-        if (string.IsNullOrWhiteSpace(_token))
-        {
-            return false;
-        }
+        var supplied = ExtractSuppliedToken(headers, query);
+        return !string.IsNullOrWhiteSpace(_token)
+            && !string.IsNullOrWhiteSpace(supplied)
+            && string.Equals(supplied, _token, StringComparison.Ordinal);
+    }
 
+    private static string? ExtractSuppliedToken(Dictionary<string, string> headers, string query)
+    {
         string? supplied = null;
         if (headers.TryGetValue("Authorization", out var authorization)
             && authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
@@ -393,8 +519,17 @@ public sealed class LocalApiService : IDisposable
             }
         }
 
-        return !string.IsNullOrWhiteSpace(supplied)
-            && string.Equals(supplied, _token, StringComparison.Ordinal);
+        return supplied;
+    }
+
+    private static async Task WriteHtmlAsync(StreamWriter writer, string html, CancellationToken cancellationToken)
+    {
+        var bytes = Encoding.UTF8.GetBytes(html);
+        writer.Write($"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {bytes.Length}\r\nConnection: close\r\n\r\n");
+        await writer.FlushAsync(cancellationToken);
+        var raw = writer.BaseStream;
+        await raw.WriteAsync(bytes, cancellationToken);
+        await raw.FlushAsync(cancellationToken);
     }
 
     private static string SafeJson(string json)
@@ -408,6 +543,7 @@ public sealed class LocalApiService : IDisposable
             400 => "Bad Request",
             401 => "Unauthorized",
             404 => "Not Found",
+            429 => "Too Many Requests",
             _ => "Error"
         };
 
@@ -433,6 +569,7 @@ public sealed class LocalApiService : IDisposable
         _listener = null;
         _cancellation?.Dispose();
         _cancellation = null;
+        _serverCertificate?.Dispose();
         _eventStreams.Clear();
     }
 }

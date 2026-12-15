@@ -37,6 +37,7 @@ public static class SettingsStore
                         settings.AmbientCurves ?? new Dictionary<string, AmbientCurve>(),
                         StringComparer.OrdinalIgnoreCase);
                     settings.Workspaces ??= new List<Workspace>();
+                    settings.LanDevices ??= new List<LanPairedDevice>();
                     settings.Calibration ??= new CalibrationProfile();
                     settings.Calibration.Targets = new Dictionary<string, CalibrationTarget>(
                         settings.Calibration.Targets ?? new Dictionary<string, CalibrationTarget>(),

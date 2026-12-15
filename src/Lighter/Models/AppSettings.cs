@@ -31,6 +31,9 @@ public sealed class AppSettings
     public string AiProviderEndpoint { get; set; } = string.Empty;
     public string AiProviderModel { get; set; } = string.Empty;
     public string AiProviderApiKey { get; set; } = string.Empty;
+    public bool LanEnabled { get; set; }
+    public int LanPort { get; set; } = 47821;
+    public List<LanPairedDevice> LanDevices { get; set; } = new();
     public string HotkeyMasterUp { get; set; } = "Ctrl+Alt+Up";
     public string HotkeyMasterDown { get; set; } = "Ctrl+Alt+Down";
     public string HotkeyToggleWindow { get; set; } = "Ctrl+Alt+L";

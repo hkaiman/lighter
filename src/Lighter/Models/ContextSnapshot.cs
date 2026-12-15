@@ -9,4 +9,5 @@ public sealed record ContextSnapshot(
     TimeSpan IdleTime,
     TimeSpan LocalTime,
     string TopologySignature,
-    bool IsLocked = false);
+    bool IsLocked = false,
+    bool IsDisplayOff = false);

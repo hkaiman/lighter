@@ -15,7 +15,7 @@ public static class RuleEvaluator
 
     public static bool Matches(AdaptiveRule rule, ContextSnapshot context)
     {
-        if (context.IsLocked)
+        if (context.IsLocked || context.IsDisplayOff)
         {
             return false;
         }

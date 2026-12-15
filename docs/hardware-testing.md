@@ -25,6 +25,30 @@ Run this checklist before a release that changes display code.
 - [ ] Input-source confirmation and rollback when declining.
 - [ ] Warmth applies and restores; force-kill then relaunch recovers the gamma ramp.
 
+## Hardware compatibility matrix
+
+Update this section for every release. Record monitor model/firmware, connection or dock, and
+pass/fail results; submit new entries through the GitHub monitor compatibility issue template.
+
+| Hardware ID | Brand / model | Firmware | Connection / dock | Brightness | Color/calibration | Advanced VCPs | Notes |
+|---|---|---|---|---|---|---|---|
+| LEN40A9 | Lenovo internal FlexView | - | Internal eDP | WMI works | Gamma ramp fallback | Not exposed | Development laptop; no DDC handle |
+| | | | | | | | |
+
+## Phase 4-8 checks
+
+- [ ] HDR enabled/disabled and 10-bit desktop modes are reported in Diagnostics.
+- [ ] Display power-off pauses automation; turning the display on restores the expected state.
+- [ ] Session lock pauses app/ambient automation and resumes cleanly.
+- [ ] Diagnostic "Compatibility" copy produces a redacted report with hardware ID, VCPs, delays, quirks and probe timing.
+- [ ] Compatibility database update failure (bad hash/malformed JSON) leaves bundled entries and controls working.
+- [ ] Known compatibility delays/retries/safe ranges/input values apply automatically to a matching monitor.
+- [ ] Dock/unplug storm settles on the expected workspace without writing unknown-topology brightness.
+- [ ] Precedence: app profile > workspace > ambient; manual override holds until context changes/expiry; schedules restore captured values.
+- [ ] Color calibration does not change brightness; HDR/10-bit warnings are visible.
+- [ ] Local API remains loopback-only and rejects missing tokens.
+- [ ] Compatibility matrix above updated for every tested monitor/dock.
+
 ## Reliability
 
 - [ ] Close to tray, then single-click the tray icon (window appears in front).

@@ -55,6 +55,12 @@ public sealed class MonitorDevice
     public int SafeMinPercent { get; set; }
     public int SafeMaxPercent { get; set; } = 100;
     public string CompatibilityName { get; set; } = string.Empty;
+    public string CompatibilityModel { get; set; } = string.Empty;
+    public string CompatibilityFirmware { get; set; } = string.Empty;
+    public string CompatibilityConnection { get; set; } = string.Empty;
     public List<string> CompatibilityQuirks { get; set; } = new();
+    public List<string> CompatibilityTestResults { get; set; } = new();
     public Dictionary<string, int> InputSourceMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public bool HdrEnabled { get; set; }
+    public bool TenBit { get; set; }
 }

@@ -6,7 +6,13 @@ public sealed class MonitorCompatibilityEntry
 {
     public string HardwareId { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
+    public string Brand { get; set; } = string.Empty;
+    public string Model { get; set; } = string.Empty;
+    public string Firmware { get; set; } = string.Empty;
+    public string Connection { get; set; } = string.Empty;
     public List<string>? SupportedVcps { get; set; }
+    public List<string>? ColorControls { get; set; }
+    public List<string>? TestResults { get; set; }
     public int? SafeMinBrightness { get; set; }
     public int? SafeMaxBrightness { get; set; }
     public int DdcDelayMs { get; set; } = 40;

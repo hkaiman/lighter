@@ -1883,6 +1883,48 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public void DismissWorkspacePrompt() => HideWorkspacePrompt();
 
+    public void OnDisplayPowerChanged() => EvaluateAdaptiveAutomation();
+
+    public string BuildCompatibilityReport()
+    {
+        var payload = new
+        {
+            generatedUtc = DateTime.UtcNow.ToString("O"),
+            appVersion = UpdateService.CurrentVersion.ToString(3),
+            monitors = Monitors.Select(monitor => new
+            {
+                hardwareId = monitor.Device.HardwareId,
+                name = string.IsNullOrWhiteSpace(monitor.Device.CompatibilityModel)
+                    ? monitor.Device.Description
+                    : monitor.Device.CompatibilityModel,
+                firmware = monitor.Device.CompatibilityFirmware,
+                connection = monitor.Device.CompatibilityConnection,
+                ddcDelayMs = monitor.Device.DdcDelayMs,
+                retries = monitor.Device.DdcRetries,
+                safeMinBrightness = monitor.Device.SafeMinPercent,
+                safeMaxBrightness = monitor.Device.SafeMaxPercent,
+                supportedVcps = string.Join(",", new[]
+                {
+                    monitor.Device.Supported ? "0x10" : null,
+                    monitor.Device.SupportsContrast ? "0x12" : null,
+                    monitor.Device.SupportsColorPreset ? "0x14" : null,
+                    monitor.Device.SupportsInputSource ? "0x60" : null,
+                    monitor.Device.SupportsVolume ? "0x62" : null,
+                    monitor.Device.SupportsPowerMode ? "0xD6" : null,
+                    monitor.Device.SupportsRgbGain ? "0x16,0x18,0x1A" : null
+                }.Where(code => code is not null)),
+                inputSources = monitor.Device.InputSourceMap,
+                probeMilliseconds = monitor.Device.ProbeMilliseconds,
+                hdr = monitor.Device.HdrEnabled,
+                tenBit = monitor.Device.TenBit,
+                quirks = monitor.Device.CompatibilityQuirks,
+                testResults = monitor.Device.CompatibilityTestResults
+            }).ToList()
+        };
+
+        return JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
+    }
+
     private CalibrationTarget? CalibrationTargetFor(MonitorViewModel monitor)
     {
         if (!_settings.CalibrationEnabled)
@@ -2155,7 +2197,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var context = CaptureAutomationContext();
         _currentContext = context;
 
-        if (context.IsLocked)
+        if (context.IsLocked || context.IsDisplayOff)
         {
             DeactivateAdaptiveAutomation();
             DeactivateAmbient(updateStatus: false);
@@ -2445,7 +2487,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
 
             var context = _currentContext ?? CaptureAutomationContext();
-            if (context.IsLocked)
+            if (context.IsLocked || context.IsDisplayOff)
             {
                 DeactivateAmbient(updateStatus: false);
                 return;
@@ -2697,11 +2739,24 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 $"safe brightness {device.SafeMinPercent}-{device.SafeMaxPercent}%");
             report.AppendLine(
                 $"    Compatibility: {(string.IsNullOrWhiteSpace(device.CompatibilityName) ? "none" : device.CompatibilityName)}" +
+                (string.IsNullOrWhiteSpace(device.CompatibilityModel) ? string.Empty : $" [{device.CompatibilityModel}]") +
+                (string.IsNullOrWhiteSpace(device.CompatibilityFirmware) ? string.Empty : $" firmware={device.CompatibilityFirmware}") +
+                (string.IsNullOrWhiteSpace(device.CompatibilityConnection) ? string.Empty : $" via {device.CompatibilityConnection}") +
                 (device.CompatibilityQuirks.Count == 0 ? string.Empty : $" ({string.Join(" ", device.CompatibilityQuirks)})"));
             report.AppendLine(
                 $"    Controls: contrast={device.SupportsContrast}, color={device.SupportsColorPreset}, " +
                 $"input={device.SupportsInputSource}, volume={device.SupportsVolume}, power={device.SupportsPowerMode}, " +
                 $"rgbGain={device.SupportsRgbGain}");
+            report.AppendLine($"    Display mode: HDR={device.HdrEnabled}, 10-bit={device.TenBit}");
+            if (device.HdrEnabled)
+            {
+                report.AppendLine("    Calibration warning: HDR is enabled; color matching may be limited or unavailable.");
+            }
+
+            if (device.TenBit)
+            {
+                report.AppendLine("    Calibration warning: 10-bit color is active; gamma ramp matching may be limited.");
+            }
             var calibrationTarget = CalibrationTargetFor(monitor);
             var calibrationMode = CalibrationPlanner.ChooseMode(device, calibrationTarget);
             report.AppendLine($"    Calibration: enabled={_settings.CalibrationEnabled}, mode={calibrationMode}");

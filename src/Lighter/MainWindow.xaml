@@ -205,6 +205,10 @@
                     <StackPanel x:Name="DiagnosticsActions"
                                 Orientation="Horizontal"
                                 Visibility="Collapsed">
+                        <Button Content="Compatibility"
+                                Click="OnDiagnosticsCompatibilityClick"
+                                Style="{StaticResource GhostButton}"
+                                Margin="0,0,8,0" />
                         <Button Content="Export"
                                 Click="OnDiagnosticsExportClick"
                                 Style="{StaticResource GhostButton}"

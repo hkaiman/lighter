@@ -11,6 +11,7 @@ public static class ContextService
     public static ContextSnapshot Capture(IReadOnlyList<MonitorViewModel> monitors)
     {
         var locked = IsSessionLocked();
+        var displayOff = DisplayPowerState.IsOff;
         var foreground = GetForegroundWindow();
         var processName = GetProcessName(foreground);
         var fullscreen = !locked && IsFullscreen(foreground, monitors);
@@ -29,7 +30,8 @@ public static class ContextService
             GetIdleTime(),
             DateTime.Now.TimeOfDay,
             BuildTopology(monitors),
-            locked);
+            locked,
+            displayOff);
     }
 
     public static bool IsSessionLocked()

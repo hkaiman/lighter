@@ -61,6 +61,15 @@ public sealed class CompatibilityDatabaseService
         }
 
         device.CompatibilityName = entry.Name ?? string.Empty;
+        device.CompatibilityModel = string.Join(" ", new[] { entry.Brand, entry.Model }
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Select(value => value.Trim()));
+        device.CompatibilityFirmware = entry.Firmware ?? string.Empty;
+        device.CompatibilityConnection = entry.Connection ?? string.Empty;
+        device.CompatibilityTestResults = (entry.TestResults ?? new List<string>())
+            .Where(result => !string.IsNullOrWhiteSpace(result))
+            .Select(result => result.Trim())
+            .ToList();
         device.DdcDelayMs = Math.Clamp(entry.DdcDelayMs, 0, 2000);
         device.DdcRetries = Math.Clamp(entry.Retries, 1, 10);
         device.SafeMinPercent = Math.Clamp(entry.SafeMinBrightness ?? 0, 0, 100);
@@ -103,6 +112,84 @@ public sealed class CompatibilityDatabaseService
         {
             device.Diagnostics += " Compatibility: " + string.Join(" ", device.CompatibilityQuirks);
         }
+    }
+
+    public static List<string> Validate(CompatibilityDatabase database)
+    {
+        var errors = new List<string>();
+        if (database.Monitors.Count == 0)
+        {
+            errors.Add("Database has no monitor entries.");
+            return errors;
+        }
+
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (var index = 0; index < database.Monitors.Count; index++)
+        {
+            var entry = database.Monitors[index];
+            var prefix = $"Entry {index + 1}";
+            if (string.IsNullOrWhiteSpace(entry.HardwareId))
+            {
+                errors.Add($"{prefix}: hardwareId is required.");
+            }
+            else if (!ids.Add(entry.HardwareId.Trim()))
+            {
+                errors.Add($"{prefix}: duplicate hardwareId \"{entry.HardwareId}\".");
+            }
+
+            if (string.IsNullOrWhiteSpace(entry.Name))
+            {
+                errors.Add($"{prefix}: name is required.");
+            }
+
+            if (entry.DdcDelayMs is < 0 or > 2000)
+            {
+                errors.Add($"{prefix}: ddcDelayMs must be 0-2000.");
+            }
+
+            if (entry.Retries is < 1 or > 10)
+            {
+                errors.Add($"{prefix}: retries must be 1-10.");
+            }
+
+            var min = entry.SafeMinBrightness ?? 0;
+            var max = entry.SafeMaxBrightness ?? 100;
+            if (min is < 0 or > 100 || max is < 0 or > 100 || min > max)
+            {
+                errors.Add($"{prefix}: safe brightness range must be within 0-100 with min <= max.");
+            }
+
+            foreach (var vcp in entry.SupportedVcps ?? new List<string>())
+            {
+                if (!IsValidVcp(vcp))
+                {
+                    errors.Add($"{prefix}: invalid VCP code \"{vcp}\".");
+                }
+            }
+
+            foreach (var pair in entry.InputSources ?? new Dictionary<string, int>())
+            {
+                if (string.IsNullOrWhiteSpace(pair.Key) || pair.Value < 0)
+                {
+                    errors.Add($"{prefix}: input source \"{pair.Key}\" must have a non-negative value.");
+                }
+            }
+        }
+
+        return errors;
+    }
+
+    private static bool IsValidVcp(string code)
+    {
+        var trimmed = code.Trim();
+        if (trimmed.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+        {
+            trimmed = trimmed[2..];
+        }
+
+        return trimmed.Length is > 0 and <= 2
+            && int.TryParse(trimmed, System.Globalization.NumberStyles.HexNumber, null, out var value)
+            && value is >= 0 and <= 255;
     }
 
     private static string NormalizeVcp(string code)
@@ -167,7 +254,7 @@ public sealed class CompatibilityDatabaseService
         }
 
         var parsed = CompatibilityDatabase.Parse(json);
-        if (parsed is null)
+        if (parsed is null || Validate(parsed).Count > 0)
         {
             return false;
         }

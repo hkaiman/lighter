@@ -44,6 +44,33 @@ public sealed class WorkspaceMatcherTests
     }
 
     [Fact]
+    public void DockStormRapidTopologyFlappingSettlesToStableSignature()
+    {
+        var docked = new[]
+        {
+            new TopologyMonitor("LAPTOP", 0, 0, 1920, 1080, true),
+            new TopologyMonitor("DOCK", 1920, 0, 2560, 1440, false)
+        };
+        var undocked = new[] { new TopologyMonitor("LAPTOP", 0, 0, 1920, 1080, true) };
+        var dockedWorkspaces = new[]
+        {
+            new Workspace { Name = "Office", TopologySignature = WorkspaceMatcher.BuildSignature(docked) },
+            new Workspace { Name = "Laptop", TopologySignature = WorkspaceMatcher.BuildSignature(undocked) }
+        };
+
+        for (var i = 0; i < 20; i++)
+        {
+            var expected = i % 2 == 0 ? "Office" : "Laptop";
+            var topology = i % 2 == 0 ? docked : undocked;
+            var signature = WorkspaceMatcher.BuildSignature(topology);
+            Assert.Equal(expected, WorkspaceMatcher.Match(dockedWorkspaces, signature)!.Name);
+        }
+
+        var settled = WorkspaceMatcher.BuildSignature(docked);
+        Assert.Equal("Office", WorkspaceMatcher.Match(dockedWorkspaces, settled)!.Name);
+    }
+
+    [Fact]
     public void UnknownTopologyDoesNotMatch()
     {
         var workspaces = new[]

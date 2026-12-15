@@ -80,6 +80,16 @@ public sealed class RuleEvaluatorTests
     }
 
     [Fact]
+    public void NeverMatchesWhileDisplayIsOff()
+    {
+        var rule = new AdaptiveRule { Conditions = new RuleConditions() };
+        var context = Context() with { IsDisplayOff = true };
+
+        Assert.False(RuleEvaluator.Matches(rule, context));
+        Assert.Empty(RuleEvaluator.Evaluate(new[] { rule }, context));
+    }
+
+    [Fact]
     public void SortsActiveRulesByPriority()
     {
         var rules = new[]

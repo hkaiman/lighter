@@ -307,6 +307,13 @@ public sealed class MonitorService : IDisposable
             probe.Stop();
             device.ProbeMilliseconds = (int)probe.ElapsedMilliseconds;
             ApplyCompatibility(device);
+            var colorState = DisplayColorProbe.QueryFor(device.DeviceName);
+            if (colorState is not null)
+            {
+                device.HdrEnabled = colorState.HdrEnabled;
+                device.TenBit = colorState.TenBit;
+            }
+
             target.Add(device);
         }
     }

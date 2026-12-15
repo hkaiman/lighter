@@ -17,6 +17,10 @@ public partial class MainWindow : Window
     private const int WmHotkey = 0x0312;
     private const int PbtApmResumeAutomatic = 0x0012;
     private const int PbtApmResumeSuspend = 0x0007;
+    private const int PbtPowerSettingChange = 0x8013;
+    private static readonly Guid ConsoleDisplayStateGuid =
+        new("6FE69556-704A-47A0-8F24-C28D936FDA47");
+    private IntPtr _displayPowerNotification;
 
     private const int HotkeyMasterUp = 0x4C01;
     private const int HotkeyMasterDown = 0x4C02;
@@ -77,6 +81,14 @@ public partial class MainWindow : Window
         _source?.AddHook(WndProc);
         RegisterHotkeys();
         ApplyDarkTitleBar();
+        if (_source is not null)
+        {
+            var displayGuid = ConsoleDisplayStateGuid;
+            _displayPowerNotification = RegisterPowerSettingNotification(
+                _source.Handle,
+                ref displayGuid,
+                0);
+        }
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -124,8 +136,55 @@ public partial class MainWindow : Window
         }
     }
 
+    private void HandlePowerSettingChange(IntPtr lParam)
+    {
+        if (lParam == IntPtr.Zero)
+        {
+            return;
+        }
+
+        try
+        {
+            var setting = System.Runtime.InteropServices.Marshal.PtrToStructure<PowerBroadcastSetting>(lParam);
+            if (setting.PowerSetting != ConsoleDisplayStateGuid || setting.DataLength < 1)
+            {
+                return;
+            }
+
+            DisplayPowerState.SetDisplayOff(setting.Data == 0);
+            _viewModel.OnDisplayPowerChanged();
+        }
+        catch
+        {
+            // power setting payloads are best-effort
+        }
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct PowerBroadcastSetting
+    {
+        public Guid PowerSetting;
+        public uint DataLength;
+        public byte Data;
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr RegisterPowerSettingNotification(
+        IntPtr hRecipient,
+        ref Guid powerSettingGuid,
+        uint flags);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    private static extern bool UnregisterPowerSettingNotification(IntPtr handle);
+
     private void OnClosed(object? sender, EventArgs e)
     {
+        if (_displayPowerNotification != IntPtr.Zero)
+        {
+            UnregisterPowerSettingNotification(_displayPowerNotification);
+            _displayPowerNotification = IntPtr.Zero;
+        }
+
         UnregisterHotkeys();
         _viewModel.HotkeysChanged -= OnHotkeysChanged;
         _viewModel.DisplaysLoaded -= OnDisplaysLoaded;
@@ -146,6 +205,11 @@ public partial class MainWindow : Window
         if (message == WmDisplayChange)
         {
             _viewModel.ScheduleRefresh();
+        }
+        else if (message == WmPowerBroadcast && wParam.ToInt32() == PbtPowerSettingChange)
+        {
+            HandlePowerSettingChange(lParam);
+            handled = true;
         }
         else if (message == WmPowerBroadcast
                  && (wParam.ToInt32() == PbtApmResumeAutomatic || wParam.ToInt32() == PbtApmResumeSuspend))
@@ -303,6 +367,19 @@ public partial class MainWindow : Window
         SettingsPane.ResetState();
         ValidationText.Text = string.Empty;
         _viewModel.SetStatus("Settings changes discarded.");
+    }
+
+    private void OnDiagnosticsCompatibilityClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Clipboard.SetText(_viewModel.BuildCompatibilityReport());
+            _viewModel.SetStatus("Compatibility report copied. Attach it when submitting a monitor compatibility report.");
+        }
+        catch (Exception ex)
+        {
+            _viewModel.SetStatus("Could not copy compatibility report: " + ex.Message);
+        }
     }
 
     private void OnDiagnosticsExportClick(object sender, RoutedEventArgs e)

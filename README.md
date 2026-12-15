@@ -31,9 +31,12 @@ brighten everything at once.
 - **Ambient-light adaptation** that adjusts each display from a Windows light sensor, or a manual room-brightness fallback, with per-monitor curves, hysteresis and smoothing.
 - **Workspaces** that detect a saved display arrangement (home, office, laptop-only), apply base brightness/warmth/gamma/contrast and link groups, and offer to save unknown arrangements.
 - **Color calibration** per display (Kelvin, gamma, contrast) with DDC RGB-gain where supported, gamma-ramp fallback, and a Match-to-reference helper for mixed-brand monitors.
-- **Advanced monitor controls** for supported DDC displays (contrast, color preset, input source, volume, confirmed power modes) plus a bundled, hash-verified compatibility database with per-monitor quirks and timing.
+- **Advanced monitor controls** for supported DDC displays: brightness, contrast, color preset, input source, volume, RGB gain and confirmed power modes (Standby/Suspend/Power off).
+- **Bundled compatibility database** keyed by hardware ID with model/firmware/connection notes, supported VCPs, color controls, safe brightness ranges, DDC delay/retries, input-source maps, quirks and test results; bundled offline, hash-verified optional updates, and a community submission issue template.
 - **Local REST API** (disabled by default, loopback-only, token-authenticated) for GET status/displays, setting brightness, applying profiles, blackout and SSE events, with PowerShell/curl/Home Assistant/Stream Deck examples in [docs/integrations.md](docs/integrations.md).
 - **Optional AI rule assistant** with offline natural-language templates, JSON preview, strict validation and explicit Apply/Save; optional OpenAI-compatible provider is disabled by default and nothing is sent unless opted in.
+- **Separate settings pages** for Presets, Hotkeys, Schedules, Color, Automation, Ambient, Calibration, Workspaces, Profiles, Rules, Assistant, Integration and Updates, with a scrollable sidebar and Diagnostics.
+- **Reliability safeguards**: session-lock and display-off automation pause, HDR/10-bit mode reporting, compatibility/quirks reporting, sleep/wake and hot-plug refresh, crash/crash-recovery handling and update rollback.
 - **Settings export/import** for backup or moving to another PC.
 - **Reapplies after sleep/wake, hot-plug, and display-mode changes.**
 - **Configurable global hotkeys** for master up/down and show/hide.
@@ -42,12 +45,11 @@ brighten everything at once.
 - **Command line and `lighter://` automation** for scripts and Stream Deck.
 - **Quick controls panel** and a per-display tray menu with preset levels.
 - **Start minimized** to the tray, with a matching installer option.
-- **Advanced DDC/CI controls** on supported monitors: contrast, color preset, and input source.
 - **Per-display schedules** — multiple time windows, each targeting all displays or a single display, with optional **sunset → sunrise** timing based on your latitude/longitude.
-- **Diagnostics** report with per-display backend and DDC/CI error details, plus an exportable diagnostics zip with settings and crash logs.
-- **DDC/CI retries** for flaky writes, and **update rollback** if a new build fails to start.
+- **Diagnostics** report with per-display backend, DDC/CI errors, probe timing, compatibility entry/quirks, HDR/10-bit mode, calibration state and automation reasoning, plus an exportable diagnostics zip and redacted compatibility report copy for the GitHub issue template.
+- **DDC/CI retries** driven by compatibility timing, safe brightness ranges, and **update rollback** if a new build fails to start.
 - **Built-in updater** with SHA-256 checksum verification and Authenticode publisher checks.
-- **Automated tests** for hotkeys, schedules, brightness mapping, gamma ramps, and update trust.
+- **Automated tests** covering rule matching, precedence/merging, overrides, ambient hysteresis, workspace signatures, calibration, API/auth/validation, compatibility parsing/fallback, AI schema validation and update trust.
 - Automatic re-scan when a display is connected or disconnected.
 - A notification-area icon: double-click to show the window, right-click to exit.
 - Clean, dark WPF interface with no background services or separate processes.
@@ -221,7 +223,7 @@ built so the embedded executable is signed too.
 
 ## Roadmap
 
-Phase 7 of the Adaptive Engine (optional AI rule assistant) shipped in v1.21.0, following Phase 6 (local REST API) in v1.20.0, Phase 5 (advanced controls + compatibility database) in v1.19.0, Phase 4 (color matching) in v1.18.0, Phase 3 (workspaces) in v1.17.0, Phase 2 (ambient light) in v1.16.0, Phase 1 (application profiles) in v1.15.0 and Phase 0 in v1.14.0. The phased plan for the Lighter Adaptive Engine — hardware compatibility/reliability (Phase 8) and optional secure LAN/mobile control (Phase 9) — is in
+Phase 8 of the Adaptive Engine (hardware compatibility and reliability hardening) shipped in v1.22.0, following Phase 7 (AI assistant) in v1.21.0, Phase 6 (local REST API) in v1.20.0, Phase 5 (advanced controls + compatibility database) in v1.19.0, Phase 4 (color matching) in v1.18.0, Phase 3 (workspaces) in v1.17.0, Phase 2 (ambient light) in v1.16.0, Phase 1 (application profiles) in v1.15.0 and Phase 0 in v1.14.0. The remaining optional phase is secure LAN/mobile control (Phase 9); v2.0 is the release gate after hardware validation and KPIs pass. Details are in
 [docs/adaptive-engine-roadmap.md](docs/adaptive-engine-roadmap.md).
 
 ## License

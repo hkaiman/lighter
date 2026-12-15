@@ -1,7 +1,7 @@
 # Lighter Adaptive Engine — Product Roadmap
 
 **Status:** Proposal  
-**Baseline:** Lighter v1.14.0  
+**Baseline:** Lighter v1.15.0  
 **Date:** 2026-12-14
 
 ## Why this exists
@@ -178,6 +178,13 @@ Profiles can also be linked to presets for backward compatibility.
   - Deferred to Phase 1: expressing the existing schedule/battery/idle automations as engine rules
     and adding the app/profile UI.
 
+- **Phase 1 — Application-based profiles:** shipped in **v1.15.0**.
+  - Delivered: debounced foreground detection, lock-screen pause, starter profiles and disabled
+    starter rules, Profiles and Rules settings pages, per-display profile targets, "Learn from
+    current state", manual override hold with banner, tray profile pinning, diagnostics rule
+    preview, and tests for override, stacking, restore and locked contexts.
+  - Follow-up: display power-off notification is deferred to the Phase 2 display/power work.
+
 ## Phased roadmap
 
 Each phase ships independently. A phase is only complete when its acceptance criteria, tests and
@@ -218,6 +225,8 @@ and keeping behavior tests as a safety net.
 ---
 
 ### Phase 1 — Application-based profiles
+
+**Status:** Shipped in v1.15.0 (display power-off detection deferred).
 
 **Goal:** Adjust displays automatically when the foreground app changes.
 
@@ -467,4 +476,6 @@ Phase 0 is mandatory. Phases 2 and 3 can run in parallel with 1 once the engine 
 ## Roadmap changelog
 
 - 2026-12-14 — Initial roadmap at v1.13.0.
+- 2026-12-14 — Phase 0 engine foundation shipped in v1.14.0.
+- 2026-12-14 — Phase 1 application-based profiles shipped in v1.15.0.
 

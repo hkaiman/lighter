@@ -78,6 +78,32 @@ public sealed class StateResolverTests
     }
 
     [Fact]
+    public void LowerTemporaryRuleStacksAndDisappearsOnRestore()
+    {
+        var appRule = new AdaptiveRule { Id = "app", Priority = 800, ProfileName = "high" };
+        var temporaryRule = new AdaptiveRule { Id = "temp", Priority = 500, ProfileName = "low" };
+        var profiles = new Dictionary<string, AdaptiveProfile>
+        {
+            ["high"] = HighProfile,
+            ["low"] = LowProfile
+        };
+
+        var stacked = StateResolver.Resolve(new[] { appRule, temporaryRule }, profiles, new[] { "monitor" });
+        var display = Assert.Single(stacked.Displays);
+        Assert.Equal(80, display.Target.Brightness);
+        Assert.Equal(60, display.Target.Warmth);
+        Assert.True(display.Target.GammaDimming);
+        Assert.Equal(new[] { "app", "temp" }, display.AppliedRuleIds);
+
+        var restored = StateResolver.Resolve(new[] { appRule }, profiles, new[] { "monitor" });
+        var restoredDisplay = Assert.Single(restored.Displays);
+        Assert.Equal(80, restoredDisplay.Target.Brightness);
+        Assert.Null(restoredDisplay.Target.Warmth);
+        Assert.Null(restoredDisplay.Target.GammaDimming);
+        Assert.Equal(new[] { "app" }, restoredDisplay.AppliedRuleIds);
+    }
+
+    [Fact]
     public void MissingProfileIsIgnored()
     {
         var rules = new[] { new AdaptiveRule { Id = "missing", Priority = 800, ProfileName = "does-not-exist" } };

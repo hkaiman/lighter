@@ -10,9 +10,10 @@ public static class ContextService
 {
     public static ContextSnapshot Capture(IReadOnlyList<MonitorViewModel> monitors)
     {
+        var locked = IsSessionLocked();
         var foreground = GetForegroundWindow();
         var processName = GetProcessName(foreground);
-        var fullscreen = IsFullscreen(foreground, monitors);
+        var fullscreen = !locked && IsFullscreen(foreground, monitors);
         var power = SystemInformation.PowerStatus;
         var onBattery = power.PowerLineStatus == PowerLineStatus.Offline;
         var batteryPercent = power.BatteryLifePercent is >= 0 and <= 1
@@ -27,7 +28,24 @@ public static class ContextService
             batteryPercent,
             GetIdleTime(),
             DateTime.Now.TimeOfDay,
-            BuildTopology(monitors));
+            BuildTopology(monitors),
+            locked);
+    }
+
+    public static bool IsSessionLocked()
+    {
+        var desktop = OpenInputDesktop(0, false, 0x0001);
+        if (desktop == IntPtr.Zero)
+        {
+            return true;
+        }
+
+        CloseDesktop(desktop);
+
+        var foreground = GetForegroundWindow();
+        var process = GetProcessName(foreground);
+        return string.Equals(process, "LockApp", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(process, "LogonUI", StringComparison.OrdinalIgnoreCase);
     }
 
     public static string? GetProcessName(IntPtr window)
@@ -137,5 +155,11 @@ public static class ContextService
 
     [DllImport("user32.dll")]
     private static extern bool GetWindowRect(IntPtr window, out WindowRect rect);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr OpenInputDesktop(uint flags, bool inherit, uint desiredAccess);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool CloseDesktop(IntPtr desktop);
 }
 

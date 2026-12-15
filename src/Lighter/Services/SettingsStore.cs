@@ -30,7 +30,10 @@ public static class SettingsStore
                     settings.Presets ??= new List<BrightnessPreset>();
                     settings.Schedules ??= new List<BrightnessSchedule>();
                     settings.AdaptiveRules ??= new List<AdaptiveRule>();
-                    settings.AdaptiveProfiles ??= new Dictionary<string, AdaptiveProfile>();
+                    settings.AdaptiveProfiles = new Dictionary<string, AdaptiveProfile>(
+                        settings.AdaptiveProfiles ?? new Dictionary<string, AdaptiveProfile>(),
+                        StringComparer.OrdinalIgnoreCase);
+                    AdaptiveStarterPack.EnsureSeeded(settings);
 
                     if (settings.Schedules.Count == 0 && settings.ScheduleEnabled)
                     {
@@ -56,7 +59,9 @@ public static class SettingsStore
             // fall through to defaults
         }
 
-        return new AppSettings();
+        var defaults = new AppSettings();
+        AdaptiveStarterPack.EnsureSeeded(defaults);
+        return defaults;
     }
 
     public static void Save(AppSettings settings)

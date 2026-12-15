@@ -15,6 +15,11 @@ public static class RuleEvaluator
 
     public static bool Matches(AdaptiveRule rule, ContextSnapshot context)
     {
+        if (context.IsLocked)
+        {
+            return false;
+        }
+
         var conditions = rule.Conditions;
 
         if (!string.IsNullOrWhiteSpace(conditions.ProcessName))

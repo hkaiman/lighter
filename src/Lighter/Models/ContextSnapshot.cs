@@ -8,4 +8,5 @@ public sealed record ContextSnapshot(
     int? BatteryPercent,
     TimeSpan IdleTime,
     TimeSpan LocalTime,
-    string TopologySignature);
+    string TopologySignature,
+    bool IsLocked = false);

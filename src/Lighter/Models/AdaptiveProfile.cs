@@ -14,4 +14,10 @@ public sealed class AdaptiveProfile
 
         return Targets.TryGetValue("*", out var wildcard) ? wildcard : null;
     }
+
+    public AdaptiveProfile Clone() => new()
+    {
+        Name = Name,
+        Targets = Targets.ToDictionary(pair => pair.Key, pair => pair.Value.Clone(), StringComparer.OrdinalIgnoreCase)
+    };
 }

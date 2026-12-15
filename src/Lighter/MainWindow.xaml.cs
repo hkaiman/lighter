@@ -46,6 +46,9 @@ public partial class MainWindow : Window
             _viewModel.ApplyPreset,
             _viewModel.Monitors,
             ApplyTrayDisplayLevel,
+            _viewModel.TrayProfiles,
+            _viewModel.PinAdaptiveProfile,
+            () => _viewModel.PinnedProfileName,
             ShowQuickControls);
         _ipcServer = new IpcServer(HandleIpcCommand);
         _viewModel.HotkeysChanged += OnHotkeysChanged;
@@ -260,10 +263,13 @@ public partial class MainWindow : Window
 
         if (isSettings)
         {
+            if (section is "Profiles" or "Rules")
+            {
+                _settingsViewModel.SyncAdaptiveEditors();
+            }
+
             SettingsPane.ResetState();
-            Dispatcher.BeginInvoke(
-                new Action(() => SettingsPane.BringSectionIntoView(section)),
-                DispatcherPriority.Loaded);
+            SettingsPane.ShowPage(section);
         }
         else if (isDiagnostics)
         {

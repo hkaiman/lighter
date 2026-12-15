@@ -23,6 +23,18 @@ public sealed class RuleConditions
     public string? StartTime { get; set; }
     public string? EndTime { get; set; }
     public string? TopologySignature { get; set; }
+
+    public RuleConditions Clone() => new()
+    {
+        ProcessName = ProcessName,
+        Fullscreen = Fullscreen,
+        OnBattery = OnBattery,
+        BatteryBelowPercent = BatteryBelowPercent,
+        IdleAtLeastMinutes = IdleAtLeastMinutes,
+        StartTime = StartTime,
+        EndTime = EndTime,
+        TopologySignature = TopologySignature
+    };
 }
 
 public sealed class AdaptiveRule
@@ -33,4 +45,14 @@ public sealed class AdaptiveRule
     public RuleConditions Conditions { get; set; } = new();
     public string ProfileName { get; set; } = string.Empty;
     public int CooldownMs { get; set; } = 2000;
+
+    public AdaptiveRule Clone() => new()
+    {
+        Id = Id,
+        Enabled = Enabled,
+        Priority = Priority,
+        Conditions = Conditions.Clone(),
+        ProfileName = ProfileName,
+        CooldownMs = CooldownMs
+    };
 }

@@ -70,6 +70,16 @@ public sealed class RuleEvaluatorTests
     }
 
     [Fact]
+    public void NeverMatchesWhileLocked()
+    {
+        var rule = new AdaptiveRule { Conditions = new RuleConditions() };
+        var context = Context() with { IsLocked = true };
+
+        Assert.False(RuleEvaluator.Matches(rule, context));
+        Assert.Empty(RuleEvaluator.Evaluate(new[] { rule }, context));
+    }
+
+    [Fact]
     public void SortsActiveRulesByPriority()
     {
         var rules = new[]

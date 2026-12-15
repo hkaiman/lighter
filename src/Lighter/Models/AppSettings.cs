@@ -16,6 +16,8 @@ public sealed class AppSettings
     public int IdleDimPercent { get; set; } = 20;
     public List<AdaptiveRule> AdaptiveRules { get; set; } = new();
     public Dictionary<string, AdaptiveProfile> AdaptiveProfiles { get; set; } = new();
+    public bool AdaptiveSeedApplied { get; set; }
+    public int AdaptiveOverrideSeconds { get; set; } = 60;
     public string HotkeyMasterUp { get; set; } = "Ctrl+Alt+Up";
     public string HotkeyMasterDown { get; set; } = "Ctrl+Alt+Down";
     public string HotkeyToggleWindow { get; set; } = "Ctrl+Alt+L";

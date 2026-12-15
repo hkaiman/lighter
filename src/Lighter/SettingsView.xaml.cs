@@ -189,21 +189,33 @@ public partial class SettingsView : UserControl
         }
     }
 
-    public void BringSectionIntoView(string section)
+    public void ShowPage(string section)
     {
-        FrameworkElement? target = section switch
+        PresetsPage.Visibility = section == "Presets" ? Visibility.Visible : Visibility.Collapsed;
+        HotkeysPage.Visibility = section == "Hotkeys" ? Visibility.Visible : Visibility.Collapsed;
+        SchedulesPage.Visibility = section == "Schedules" ? Visibility.Visible : Visibility.Collapsed;
+        ColorPage.Visibility = section == "Color" ? Visibility.Visible : Visibility.Collapsed;
+        AutomationPage.Visibility = section == "Automation" ? Visibility.Visible : Visibility.Collapsed;
+        ProfilesPage.Visibility = section == "Profiles" ? Visibility.Visible : Visibility.Collapsed;
+        RulesPage.Visibility = section == "Rules" ? Visibility.Visible : Visibility.Collapsed;
+        IntegrationPage.Visibility = section == "Integration" ? Visibility.Visible : Visibility.Collapsed;
+        UpdatesPage.Visibility = section == "Updates" ? Visibility.Visible : Visibility.Collapsed;
+
+        ScrollViewer? page = section switch
         {
-            "Presets" => PresetsSection,
-            "Hotkeys" => HotkeysSection,
-            "Schedules" => SchedulesSection,
-            "Color" => ColorSection,
-            "Automation" => AutomationSection,
-            "Integration" => IntegrationSection,
-            "Updates" => UpdatesSection,
+            "Presets" => PresetsPage,
+            "Hotkeys" => HotkeysPage,
+            "Schedules" => SchedulesPage,
+            "Color" => ColorPage,
+            "Automation" => AutomationPage,
+            "Profiles" => ProfilesPage,
+            "Rules" => RulesPage,
+            "Integration" => IntegrationPage,
+            "Updates" => UpdatesPage,
             _ => null
         };
 
-        target?.BringIntoView(new Rect(0, 0, 1, 1));
+        page?.ScrollToTop();
     }
 
     public void ResetState()

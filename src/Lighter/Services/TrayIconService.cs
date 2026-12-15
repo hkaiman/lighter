@@ -18,10 +18,14 @@ public sealed class TrayIconService : IDisposable
     private readonly Forms.ToolStripMenuItem _displaysMenu;
     private readonly ObservableCollection<BrightnessPreset> _presets;
     private readonly ObservableCollection<MonitorViewModel> _monitors;
+    private readonly ObservableCollection<AdaptiveProfile> _profiles;
     private readonly Action _exit;
     private readonly Action<BrightnessPreset> _applyPreset;
     private readonly Action<MonitorViewModel, int> _applyDisplayLevel;
+    private readonly Action<string?> _pinProfile;
+    private readonly Func<string?> _getPinnedProfile;
     private readonly Action _showQuickControls;
+    private readonly Forms.ToolStripMenuItem _profilesMenu;
     private bool _balloonShown;
     private bool _disposed;
 
@@ -32,6 +36,9 @@ public sealed class TrayIconService : IDisposable
         Action<BrightnessPreset> applyPreset,
         ObservableCollection<MonitorViewModel> monitors,
         Action<MonitorViewModel, int> applyDisplayLevel,
+        ObservableCollection<AdaptiveProfile> profiles,
+        Action<string?> pinProfile,
+        Func<string?> getPinnedProfile,
         Action showQuickControls)
     {
         _window = window;
@@ -40,9 +47,13 @@ public sealed class TrayIconService : IDisposable
         _applyPreset = applyPreset;
         _monitors = monitors;
         _applyDisplayLevel = applyDisplayLevel;
+        _profiles = profiles;
+        _pinProfile = pinProfile;
+        _getPinnedProfile = getPinnedProfile;
         _showQuickControls = showQuickControls;
         _presets.CollectionChanged += OnPresetsChanged;
         _monitors.CollectionChanged += OnMonitorsChanged;
+        _profiles.CollectionChanged += OnProfilesChanged;
 
         var showItem = new Forms.ToolStripMenuItem("Show Lighter");
         showItem.Click += (_, _) => ShowWindow();
@@ -56,6 +67,10 @@ public sealed class TrayIconService : IDisposable
         _displaysMenu = new Forms.ToolStripMenuItem("Displays");
         RebuildDisplaysMenu();
 
+        _profilesMenu = new Forms.ToolStripMenuItem("Profiles");
+        _profilesMenu.DropDownOpening += (_, _) => RebuildProfilesMenu();
+        RebuildProfilesMenu();
+
         var exitItem = new Forms.ToolStripMenuItem("Exit");
         exitItem.Click += (_, _) => _exit();
 
@@ -64,6 +79,7 @@ public sealed class TrayIconService : IDisposable
         _menu.Items.Add(quickItem);
         _menu.Items.Add(_presetMenu);
         _menu.Items.Add(_displaysMenu);
+        _menu.Items.Add(_profilesMenu);
         _menu.Items.Add(new Forms.ToolStripSeparator());
         _menu.Items.Add(exitItem);
 
@@ -86,6 +102,38 @@ public sealed class TrayIconService : IDisposable
     private void OnPresetsChanged(object? sender, NotifyCollectionChangedEventArgs e) => RebuildPresetMenu();
 
     private void OnMonitorsChanged(object? sender, NotifyCollectionChangedEventArgs e) => RebuildDisplaysMenu();
+
+    private void OnProfilesChanged(object? sender, NotifyCollectionChangedEventArgs e) => RebuildProfilesMenu();
+
+    private void RebuildProfilesMenu()
+    {
+        _profilesMenu.DropDownItems.Clear();
+        var pinned = _getPinnedProfile();
+
+        var autoItem = new Forms.ToolStripMenuItem("Auto (app rules)")
+        {
+            Checked = string.IsNullOrWhiteSpace(pinned)
+        };
+        autoItem.Click += (_, _) => _pinProfile(null);
+        _profilesMenu.DropDownItems.Add(autoItem);
+        _profilesMenu.DropDownItems.Add(new Forms.ToolStripSeparator());
+
+        foreach (var profile in _profiles)
+        {
+            var captured = profile.Name;
+            var item = new Forms.ToolStripMenuItem(captured)
+            {
+                Checked = string.Equals(pinned, captured, StringComparison.OrdinalIgnoreCase)
+            };
+            item.Click += (_, _) => _pinProfile(captured);
+            _profilesMenu.DropDownItems.Add(item);
+        }
+
+        if (_profiles.Count == 0)
+        {
+            _profilesMenu.DropDownItems.Add(new Forms.ToolStripMenuItem("(no profiles)") { Enabled = false });
+        }
+    }
 
     private void RebuildDisplaysMenu()
     {
@@ -215,6 +263,7 @@ public sealed class TrayIconService : IDisposable
         _disposed = true;
         _presets.CollectionChanged -= OnPresetsChanged;
         _monitors.CollectionChanged -= OnMonitorsChanged;
+        _profiles.CollectionChanged -= OnProfilesChanged;
         _icon.Visible = false;
         _icon.Dispose();
         _menu.Dispose();

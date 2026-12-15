@@ -37,6 +37,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private bool _idleDimEnabled;
     private double _idleDimMinutes;
     private double _idleDimPercent;
+    private string _overrideSecondsText = "60";
     private string _validationMessage = string.Empty;
     private string _updateStatus = string.Empty;
     private bool _isChecking;
@@ -66,6 +67,57 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _idleDimEnabled = main.IdleDimEnabled;
         _idleDimMinutes = main.IdleDimMinutes;
         _idleDimPercent = main.IdleDimPercent;
+        _overrideSecondsText = main.AdaptiveOverrideSeconds.ToString(CultureInfo.InvariantCulture);
+        AdaptiveProfiles = new ObservableCollection<ProfileEditorViewModel>();
+        AdaptiveRules = new ObservableCollection<RuleEditorViewModel>();
+        ProfileNames = new ObservableCollection<string>();
+        LoadAdaptiveEditors();
+
+        AddProfileCommand = new RelayCommand(() =>
+        {
+            var index = 1;
+            string name;
+            do
+            {
+                name = $"Profile {index}";
+                index++;
+            }
+            while (AdaptiveProfiles.Any(profile => string.Equals(profile.Name, name, StringComparison.OrdinalIgnoreCase)));
+
+            AdaptiveProfiles.Add(new ProfileEditorViewModel(new AdaptiveProfile { Name = name }, TargetChoices()));
+            RebuildProfileNames();
+        });
+
+        LearnProfileCommand = new RelayCommand(LearnFromCurrentState);
+
+        RemoveProfileCommand = new RelayCommand<ProfileEditorViewModel>(profile =>
+        {
+            if (profile is not null)
+            {
+                AdaptiveProfiles.Remove(profile);
+                RebuildProfileNames();
+            }
+        });
+
+        AddRuleCommand = new RelayCommand(() =>
+        {
+            AdaptiveRules.Add(new RuleEditorViewModel(new AdaptiveRule
+            {
+                Id = "rule-" + Guid.NewGuid().ToString("N")[..8],
+                Enabled = true,
+                Priority = RulePriority.Application,
+                ProfileName = ProfileNames.FirstOrDefault() ?? string.Empty,
+                Conditions = new RuleConditions { ProcessName = "chrome" }
+            }));
+        });
+
+        RemoveRuleCommand = new RelayCommand<RuleEditorViewModel>(rule =>
+        {
+            if (rule is not null)
+            {
+                AdaptiveRules.Remove(rule);
+            }
+        });
 
         AddPresetCommand = new RelayCommand(() =>
         {
@@ -166,6 +218,37 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     }
 
     public ObservableCollection<BrightnessPreset> Presets { get; }
+
+    public ObservableCollection<ProfileEditorViewModel> AdaptiveProfiles { get; }
+
+    public ObservableCollection<RuleEditorViewModel> AdaptiveRules { get; }
+
+    public ObservableCollection<string> ProfileNames { get; }
+
+    public string OverrideSecondsText
+    {
+        get => _overrideSecondsText;
+        set
+        {
+            if (_overrideSecondsText == value)
+            {
+                return;
+            }
+
+            _overrideSecondsText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public RelayCommand AddProfileCommand { get; }
+
+    public RelayCommand LearnProfileCommand { get; }
+
+    public RelayCommand<ProfileEditorViewModel> RemoveProfileCommand { get; }
+
+    public RelayCommand AddRuleCommand { get; }
+
+    public RelayCommand<RuleEditorViewModel> RemoveRuleCommand { get; }
 
     public RelayCommand AddPresetCommand { get; }
 
@@ -549,6 +632,238 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         return true;
     }
 
+    public void SyncAdaptiveEditors()
+    {
+        var choices = TargetChoices();
+        foreach (var profile in AdaptiveProfiles)
+        {
+            profile.EnsureTargets(choices);
+        }
+
+        RebuildProfileNames();
+    }
+
+    private void LoadAdaptiveEditors()
+    {
+        var choices = TargetChoices();
+        foreach (var profile in _main.AdaptiveProfiles.Values.OrderBy(profile => profile.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            AdaptiveProfiles.Add(new ProfileEditorViewModel(profile, choices));
+        }
+
+        foreach (var rule in _main.AdaptiveRules)
+        {
+            AdaptiveRules.Add(new RuleEditorViewModel(rule));
+        }
+
+        RebuildProfileNames();
+    }
+
+    private List<(string Key, string Label)> TargetChoices()
+    {
+        var choices = new List<(string Key, string Label)>
+        {
+            ("*", "All other displays")
+        };
+
+        foreach (var monitor in _main.Monitors)
+        {
+            choices.Add((monitor.SettingsKey, monitor.Title));
+        }
+
+        return choices;
+    }
+
+    private void RebuildProfileNames()
+    {
+        ProfileNames.Clear();
+        foreach (var name in AdaptiveProfiles
+                     .Select(profile => profile.Name.Trim())
+                     .Where(name => name.Length > 0)
+                     .Distinct(StringComparer.OrdinalIgnoreCase)
+                     .OrderBy(name => name, StringComparer.OrdinalIgnoreCase))
+        {
+            ProfileNames.Add(name);
+        }
+    }
+
+    private void LearnFromCurrentState()
+    {
+        var index = 1;
+        string name;
+        do
+        {
+            name = index == 1 ? "Current state" : $"Current state {index}";
+            index++;
+        }
+        while (AdaptiveProfiles.Any(profile => string.Equals(profile.Name, name, StringComparison.OrdinalIgnoreCase)));
+
+        var profile = new AdaptiveProfile { Name = name };
+        foreach (var monitor in _main.Monitors)
+        {
+            var target = new DisplayTarget
+            {
+                Brightness = (int)Math.Round(monitor.Percent),
+                Warmth = _main.Warmth,
+                GammaDimming = _main.GammaDimming
+            };
+
+            if (monitor.Device.Supported
+                && monitor.Device.Backend == BrightnessBackend.Ddc
+                && monitor.Device.SupportsContrast
+                && monitor.Device.ContrastMaximum > 0)
+            {
+                target.Contrast = (int)Math.Round(monitor.Device.Contrast * 100.0 / monitor.Device.ContrastMaximum);
+            }
+
+            profile.Targets[monitor.SettingsKey] = target;
+        }
+
+        if (profile.Targets.Count == 0)
+        {
+            profile.Targets["*"] = new DisplayTarget { Warmth = _main.Warmth, GammaDimming = _main.GammaDimming };
+        }
+
+        AdaptiveProfiles.Add(new ProfileEditorViewModel(profile, TargetChoices()));
+        RebuildProfileNames();
+    }
+
+    private bool TryBuildAdaptive(
+        out List<AdaptiveProfile> profiles,
+        out List<AdaptiveRule> rules,
+        out int overrideSeconds,
+        out string error)
+    {
+        profiles = new List<AdaptiveProfile>();
+        rules = new List<AdaptiveRule>();
+        overrideSeconds = 60;
+        error = string.Empty;
+
+        var profileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var editor in AdaptiveProfiles)
+        {
+            var name = editor.Name.Trim();
+            if (name.Length == 0)
+            {
+                error = "Every profile needs a name.";
+                return false;
+            }
+
+            if (!profileNames.Add(name))
+            {
+                error = $"Profile name \"{name}\" is used more than once.";
+                return false;
+            }
+
+            var profile = new AdaptiveProfile { Name = name };
+
+            foreach (var targetEditor in editor.Targets)
+            {
+                if (!TryParseOptionalPercent(targetEditor.BrightnessText, out var brightness, out error)
+                    || !TryParseOptionalPercent(targetEditor.WarmthText, out var warmth, out error)
+                    || !TryParseOptionalPercent(targetEditor.ContrastText, out var contrast, out error))
+                {
+                    error = $"Profile \"{name}\" / {targetEditor.Label}: {error}";
+                    return false;
+                }
+
+                bool? gamma = targetEditor.GammaMode switch
+                {
+                    1 => true,
+                    2 => false,
+                    _ => null
+                };
+
+                if (brightness.HasValue || warmth.HasValue || contrast.HasValue || gamma.HasValue)
+                {
+                    profile.Targets[targetEditor.Key] = new DisplayTarget
+                    {
+                        Brightness = brightness,
+                        Warmth = warmth,
+                        Contrast = contrast,
+                        GammaDimming = gamma
+                    };
+                }
+            }
+
+            profiles.Add(profile);
+        }
+
+        if (!int.TryParse(OverrideSecondsText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out overrideSeconds)
+            || overrideSeconds < 5
+            || overrideSeconds > 3600)
+        {
+            error = "Manual override seconds must be between 5 and 3600.";
+            return false;
+        }
+
+        var ruleIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var editor in AdaptiveRules)
+        {
+            var id = editor.Id.Trim();
+            if (id.Length == 0)
+            {
+                error = "Every rule needs an id.";
+                return false;
+            }
+
+            if (!ruleIds.Add(id))
+            {
+                error = $"Rule id \"{id}\" is used more than once.";
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(editor.ProcessName))
+            {
+                error = $"Rule \"{id}\" needs a process name.";
+                return false;
+            }
+
+            var profileName = editor.ProfileName.Trim();
+            if (!profileNames.Contains(profileName))
+            {
+                error = $"Rule \"{id}\" references unknown profile \"{profileName}\".";
+                return false;
+            }
+
+            if (!int.TryParse(editor.PriorityText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var priority)
+                || priority < 0
+                || priority > 1000)
+            {
+                error = $"Rule \"{id}\" priority must be between 0 and 1000.";
+                return false;
+            }
+
+            rules.Add(editor.Build(priority));
+        }
+
+        return true;
+    }
+
+    private static bool TryParseOptionalPercent(string text, out int? value, out string error)
+    {
+        value = null;
+        error = string.Empty;
+        var trimmed = text.Trim();
+
+        if (trimmed.Length == 0)
+        {
+            return true;
+        }
+
+        if (!int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+            || parsed < 0
+            || parsed > 100)
+        {
+            error = "values must be empty or 0-100.";
+            return false;
+        }
+
+        value = parsed;
+        return true;
+    }
+
     public bool TrySave(out string error)
     {
         error = string.Empty;
@@ -612,6 +927,11 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             UriRegistration.Unregister();
         }
 
+        if (!TryBuildAdaptive(out var adaptiveProfiles, out var adaptiveRules, out var overrideSeconds, out error))
+        {
+            return false;
+        }
+
         _main.ApplySettings(
             Presets,
             _masterUp,
@@ -628,6 +948,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             IdleDimEnabled,
             (int)Math.Round(IdleDimMinutes),
             (int)Math.Round(IdleDimPercent));
+        _main.ApplyAdaptiveSettings(adaptiveProfiles, adaptiveRules, overrideSeconds);
 
         return true;
     }

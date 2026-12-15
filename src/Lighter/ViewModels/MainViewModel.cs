@@ -25,6 +25,17 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly DispatcherTimer _displayChangeDebounce;
     private readonly DispatcherTimer _saveDebounce;
     private readonly DispatcherTimer _scheduleTimer;
+    private readonly DispatcherTimer _foregroundDebounce;
+    private readonly DispatcherTimer _overrideTimer;
+    private readonly AutomationOverrideState _manualOverride = new();
+    private readonly Dictionary<MonitorViewModel, int> _automationBrightnessRestore = new();
+    private readonly Dictionary<MonitorViewModel, int> _automationContrastRestore = new();
+    private readonly string _selfProcessName = Process.GetCurrentProcess().ProcessName;
+    private string? _activeAutomationRuleId;
+    private string? _activeAutomationProfileName;
+    private string? _appliedAutomationSignature;
+    private string? _pinnedProfileName;
+    private string _adaptiveStatusText = string.Empty;
     private readonly AppSettings _settings;
     private bool _busy;
     private bool _loading = true;
@@ -63,6 +74,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _writeQueue = new DisplayWriteQueue<MonitorViewModel>(WriteBrightness, ReportFailure);
         _foregroundWatcher = new ForegroundWatcher();
         _foregroundWatcher.ForegroundChanged += OnForegroundChanged;
+        SyncTrayProfiles();
 
         if (_settings.Presets.Count == 0)
         {
@@ -123,14 +135,48 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _scheduleTimer.Start();
 
         _automationTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
-        _automationTimer.Tick += (_, _) => EvaluateTemporaryDim();
+        _automationTimer.Tick += (_, _) =>
+        {
+            EvaluateTemporaryDim();
+            EvaluateAdaptiveAutomation();
+        };
         _automationTimer.Start();
+
+        _foregroundDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
+        _foregroundDebounce.Tick += (_, _) =>
+        {
+            _foregroundDebounce.Stop();
+            EvaluateAdaptiveAutomation();
+        };
+
+        _overrideTimer = new DispatcherTimer();
+        _overrideTimer.Tick += (_, _) =>
+        {
+            _overrideTimer.Stop();
+            EvaluateAdaptiveAutomation(force: true);
+        };
+
         Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
         _ = CheckForUpdatesAsync();
     }
 
     public ObservableCollection<MonitorViewModel> Monitors { get; } = new();
+
+    public ObservableCollection<AdaptiveProfile> TrayProfiles { get; } = new();
+
+    public IReadOnlyList<AdaptiveRule> AdaptiveRules => _settings.AdaptiveRules;
+
+    public IReadOnlyDictionary<string, AdaptiveProfile> AdaptiveProfiles => _settings.AdaptiveProfiles;
+
+    public string? PinnedProfileName => _pinnedProfileName;
+
+    public string AdaptiveStatusText => _adaptiveStatusText;
+
+    public Visibility AdaptiveBannerVisibility =>
+        string.IsNullOrWhiteSpace(_adaptiveStatusText) ? Visibility.Collapsed : Visibility.Visible;
+
+    public int AdaptiveOverrideSeconds => _settings.AdaptiveOverrideSeconds;
 
     public ObservableCollection<BrightnessPreset> Presets { get; }
 
@@ -425,6 +471,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 _tempDimRestore.Clear();
             }
 
+            MarkManualOverride();
             FadeTo(targets, persist: true);
         }
 
@@ -722,6 +769,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         ApplyGammaForAll();
         EvaluateSchedules();
+        EvaluateAdaptiveAutomation(force: true);
 
         HotkeysChanged?.Invoke(this, EventArgs.Empty);
         Status = "Settings saved.";
@@ -1067,6 +1115,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 CancelAllFades();
                 _writeQueue.Reset();
                 _activeSchedules.Clear();
+                ResetAdaptiveAutomationState();
                 Monitors.Clear();
                 foreach (var device in devices)
                 {
@@ -1116,6 +1165,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
             EvaluateSchedules();
             ApplyGammaForAll();
+            EvaluateAdaptiveAutomation(force: true);
             DisplaysLoaded?.Invoke(this, EventArgs.Empty);
         }
         catch (Exception ex)
@@ -1162,7 +1212,20 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private void OnForegroundChanged(object? sender, IntPtr window)
     {
-        _currentContext = ContextService.Capture(Monitors);
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.CheckAccess())
+        {
+            _foregroundDebounce.Stop();
+            _foregroundDebounce.Start();
+        }
+        else
+        {
+            dispatcher.BeginInvoke(new Action(() =>
+            {
+                _foregroundDebounce.Stop();
+                _foregroundDebounce.Start();
+            }));
+        }
     }
 
     private bool WriteBrightness(MonitorViewModel monitor, int percent)
@@ -1222,7 +1285,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
 
-        if (!_applyingSchedule)
+        if (!_applyingSchedule && _suppressSaveFades == 0)
         {
             _settings.MonitorBrightness[monitor.SettingsKey] = (int)Math.Round(monitor.Percent);
             ScheduleSave();
@@ -1252,6 +1315,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (sender is not MonitorViewModel monitor)
         {
             return;
+        }
+
+        if (!_applyingSchedule && _suppressSaveFades == 0)
+        {
+            MarkManualOverride();
         }
 
         if (_fades.TryGetValue(monitor, out var cancellation))
@@ -1408,6 +1476,350 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    public void ApplyAdaptiveSettings(
+        IReadOnlyList<AdaptiveProfile> profiles,
+        IReadOnlyList<AdaptiveRule> rules,
+        int overrideSeconds)
+    {
+        _settings.AdaptiveProfiles = profiles.ToDictionary(
+            profile => profile.Name.Trim(),
+            profile => profile.Clone(),
+            StringComparer.OrdinalIgnoreCase);
+        _settings.AdaptiveRules = rules.Select(rule => rule.Clone()).ToList();
+        _settings.AdaptiveOverrideSeconds = Math.Clamp(overrideSeconds, 5, 3600);
+
+        if (!string.IsNullOrWhiteSpace(_pinnedProfileName)
+            && !_settings.AdaptiveProfiles.ContainsKey(_pinnedProfileName))
+        {
+            _pinnedProfileName = null;
+            OnPropertyChanged(nameof(PinnedProfileName));
+        }
+
+        SyncTrayProfiles();
+        SaveNow();
+        EvaluateAdaptiveAutomation(force: true);
+    }
+
+    public void PinAdaptiveProfile(string? name)
+    {
+        if (!string.IsNullOrWhiteSpace(name) && !_settings.AdaptiveProfiles.ContainsKey(name))
+        {
+            return;
+        }
+
+        _pinnedProfileName = string.IsNullOrWhiteSpace(name) ? null : name;
+        _manualOverride.Clear();
+        _overrideTimer.Stop();
+        OnPropertyChanged(nameof(PinnedProfileName));
+        EvaluateAdaptiveAutomation(force: true);
+    }
+
+    private void SyncTrayProfiles()
+    {
+        TrayProfiles.Clear();
+        foreach (var profile in _settings.AdaptiveProfiles.Values.OrderBy(profile => profile.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            TrayProfiles.Add(profile.Clone());
+        }
+    }
+
+    private void EvaluateAdaptiveAutomation(bool force = false)
+    {
+        if (_loading || Monitors.Count == 0)
+        {
+            return;
+        }
+
+        var context = CaptureAutomationContext();
+        _currentContext = context;
+
+        if (context.IsLocked)
+        {
+            DeactivateAdaptiveAutomation();
+            return;
+        }
+
+        var contextKey = BuildAutomationContextKey(context);
+        _manualOverride.ClearIfContextChanged(contextKey);
+        var now = DateTime.UtcNow;
+        if (_manualOverride.Expire(now))
+        {
+            _overrideTimer.Stop();
+        }
+
+        if (_manualOverride.IsActive(now))
+        {
+            _appliedAutomationSignature = null;
+            var remaining = Math.Max(1, (int)Math.Ceiling((_manualOverride.ExpiresAt!.Value - now).TotalSeconds));
+            UpdateAdaptiveBanner($"Manual override active - auto resumes when the app changes or in {remaining}s.");
+            return;
+        }
+
+        var profiles = _settings.AdaptiveProfiles;
+        var rules = new List<AdaptiveRule>();
+
+        if (!string.IsNullOrWhiteSpace(_pinnedProfileName) && profiles.ContainsKey(_pinnedProfileName))
+        {
+            rules.Add(new AdaptiveRule
+            {
+                Id = "pinned:" + _pinnedProfileName,
+                Enabled = true,
+                Priority = RulePriority.Application + 50,
+                ProfileName = _pinnedProfileName
+            });
+        }
+        else
+        {
+            if (!string.IsNullOrWhiteSpace(_pinnedProfileName))
+            {
+                _pinnedProfileName = null;
+                OnPropertyChanged(nameof(PinnedProfileName));
+            }
+
+            rules.AddRange(RuleEvaluator.Evaluate(_settings.AdaptiveRules, context)
+                .Where(rule => profiles.ContainsKey(rule.ProfileName)));
+        }
+
+        if (rules.Count == 0)
+        {
+            DeactivateAdaptiveAutomation();
+            return;
+        }
+
+        var resolution = StateResolver.Resolve(rules, profiles, Monitors.Select(monitor => monitor.SettingsKey));
+        var signature = BuildAutomationSignature(rules, resolution);
+        if (!force && string.Equals(signature, _appliedAutomationSignature, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        ApplyAdaptiveResolution(resolution);
+        _appliedAutomationSignature = signature;
+
+        var top = rules[0];
+        _activeAutomationRuleId = top.Id;
+        _activeAutomationProfileName = top.ProfileName;
+
+        var banner = string.IsNullOrWhiteSpace(_pinnedProfileName)
+            ? $"App rule: {top.Conditions.ProcessName} -> {top.ProfileName}. Move any slider to override for {_settings.AdaptiveOverrideSeconds}s."
+            : $"Pinned profile: {top.ProfileName}. Choose Auto in the tray menu to resume app rules.";
+        UpdateAdaptiveBanner(banner);
+    }
+
+    private ContextSnapshot CaptureAutomationContext()
+    {
+        var context = ContextService.Capture(Monitors);
+        if (_currentContext is not null
+            && string.Equals(context.ForegroundProcess, _selfProcessName, StringComparison.OrdinalIgnoreCase))
+        {
+            context = context with
+            {
+                ForegroundProcess = _currentContext.ForegroundProcess,
+                IsFullscreen = _currentContext.IsFullscreen
+            };
+        }
+
+        return context;
+    }
+
+    private static string BuildAutomationContextKey(ContextSnapshot context)
+        => $"{context.ForegroundProcess?.ToLowerInvariant()}|{context.IsFullscreen}|{context.TopologySignature}";
+
+    private static string BuildAutomationSignature(IReadOnlyList<AdaptiveRule> rules, StateResolutionResult resolution)
+    {
+        var builder = new StringBuilder();
+        foreach (var rule in rules)
+        {
+            builder.Append(rule.Id).Append(';');
+        }
+
+        foreach (var display in resolution.Displays.OrderBy(display => display.MonitorKey, StringComparer.OrdinalIgnoreCase))
+        {
+            builder.Append(display.MonitorKey).Append('=')
+                .Append(display.Target.Brightness?.ToString() ?? "-").Append(',')
+                .Append(display.Target.Warmth?.ToString() ?? "-").Append(',')
+                .Append(display.Target.GammaDimming?.ToString() ?? "-").Append(',')
+                .Append(display.Target.Contrast?.ToString() ?? "-").Append('|');
+        }
+
+        return builder.ToString();
+    }
+
+    private void ApplyAdaptiveResolution(StateResolutionResult resolution)
+    {
+        if (_activeAutomationProfileName is null || _automationBrightnessRestore.Count == 0)
+        {
+            _automationBrightnessRestore.Clear();
+            _automationContrastRestore.Clear();
+            foreach (var monitor in Monitors)
+            {
+                _automationBrightnessRestore[monitor] = (int)Math.Round(monitor.Percent);
+                if (monitor.Device.Supported
+                    && monitor.Device.Backend == BrightnessBackend.Ddc
+                    && monitor.Device.SupportsContrast
+                    && monitor.Device.ContrastMaximum > 0)
+                {
+                    _automationContrastRestore[monitor] = (int)Math.Round(
+                        monitor.Device.Contrast * 100.0 / monitor.Device.ContrastMaximum);
+                }
+            }
+        }
+
+        var targets = resolution.Displays.ToDictionary(
+            display => display.MonitorKey,
+            display => display.Target,
+            StringComparer.OrdinalIgnoreCase);
+        var fadeTargets = new Dictionary<MonitorViewModel, int>();
+
+        foreach (var monitor in Monitors)
+        {
+            if (!targets.TryGetValue(monitor.SettingsKey, out var target))
+            {
+                continue;
+            }
+
+            if (target.Brightness.HasValue)
+            {
+                fadeTargets[monitor] = Math.Clamp(target.Brightness.Value, 0, 100);
+            }
+
+            if (target.Contrast.HasValue
+                && monitor.Device.Supported
+                && monitor.Device.Backend == BrightnessBackend.Ddc
+                && monitor.Device.SupportsContrast)
+            {
+                SetContrast(monitor, Math.Clamp(target.Contrast.Value, 0, 100));
+            }
+        }
+
+        if (fadeTargets.Count > 0)
+        {
+            FadeTo(fadeTargets, persist: false, durationMs: 250);
+        }
+
+        ApplyGammaForAutomation(targets);
+    }
+
+    private void ApplyGammaForAutomation(IReadOnlyDictionary<string, DisplayTarget> targets)
+    {
+        foreach (var monitor in Monitors)
+        {
+            targets.TryGetValue(monitor.SettingsKey, out var target);
+            var useGamma = monitor.UsesSoftwareDim && (target?.GammaDimming ?? _settings.GammaDimming);
+            var warmth = target?.Warmth ?? _settings.Warmth;
+            var percent = target?.Brightness ?? (int)Math.Round(monitor.Percent);
+            _gamma.Apply(monitor.Device, percent, useGamma, warmth);
+        }
+    }
+
+    private void DeactivateAdaptiveAutomation(bool immediate = false, bool updateStatus = true)
+    {
+        _overrideTimer.Stop();
+        _manualOverride.Clear();
+
+        var wasActive = _activeAutomationProfileName is not null
+            || _activeAutomationRuleId is not null
+            || _automationBrightnessRestore.Count > 0
+            || _automationContrastRestore.Count > 0;
+
+        if (wasActive)
+        {
+            if (immediate)
+            {
+                CancelAllFades();
+                foreach (var entry in _automationBrightnessRestore)
+                {
+                    if (!Monitors.Contains(entry.Key))
+                    {
+                        continue;
+                    }
+
+                    WriteBrightness(entry.Key, entry.Value);
+                    entry.Key.Device.Percent = entry.Value;
+                }
+            }
+            else
+            {
+                var restore = _automationBrightnessRestore
+                    .Where(entry => Monitors.Contains(entry.Key))
+                    .ToDictionary(entry => entry.Key, entry => entry.Value);
+                if (restore.Count > 0)
+                {
+                    FadeTo(restore, persist: false);
+                }
+            }
+
+            foreach (var entry in _automationContrastRestore)
+            {
+                if (Monitors.Contains(entry.Key))
+                {
+                    SetContrast(entry.Key, entry.Value);
+                }
+            }
+
+            if (!immediate)
+            {
+                ApplyGammaForAll();
+            }
+        }
+
+        _automationBrightnessRestore.Clear();
+        _automationContrastRestore.Clear();
+        _activeAutomationRuleId = null;
+        _activeAutomationProfileName = null;
+        _appliedAutomationSignature = null;
+
+        if (updateStatus)
+        {
+            UpdateAdaptiveBanner(string.Empty);
+            if (wasActive)
+            {
+                Status = "Adaptive profile ended - previous brightness restored.";
+            }
+        }
+    }
+
+    private void ResetAdaptiveAutomationState()
+    {
+        _overrideTimer.Stop();
+        _manualOverride.Clear();
+        _automationBrightnessRestore.Clear();
+        _automationContrastRestore.Clear();
+        _activeAutomationRuleId = null;
+        _activeAutomationProfileName = null;
+        _appliedAutomationSignature = null;
+        UpdateAdaptiveBanner(string.Empty);
+    }
+
+    private void MarkManualOverride()
+    {
+        if (_activeAutomationProfileName is null && string.IsNullOrWhiteSpace(_pinnedProfileName))
+        {
+            return;
+        }
+
+        var seconds = Math.Clamp(_settings.AdaptiveOverrideSeconds, 5, 3600);
+        var contextKey = _currentContext is null ? null : BuildAutomationContextKey(_currentContext);
+        _manualOverride.Begin(DateTime.UtcNow, TimeSpan.FromSeconds(seconds), contextKey);
+        _appliedAutomationSignature = null;
+        _overrideTimer.Stop();
+        _overrideTimer.Interval = TimeSpan.FromSeconds(seconds);
+        _overrideTimer.Start();
+        UpdateAdaptiveBanner($"Manual override active - auto resumes when the app changes or in {seconds}s.");
+    }
+
+    private void UpdateAdaptiveBanner(string text)
+    {
+        if (string.Equals(_adaptiveStatusText, text, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _adaptiveStatusText = text;
+        OnPropertyChanged(nameof(AdaptiveStatusText));
+        OnPropertyChanged(nameof(AdaptiveBannerVisibility));
+    }
+
     public string BuildDiagnosticsReport()
     {
         var report = new StringBuilder();
@@ -1440,6 +1852,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             $"idle={context.IdleTime.TotalSeconds:0}s topology={context.TopologySignature}");
         report.AppendLine($"Adaptive rules: {_settings.AdaptiveRules.Count} configured, {activeRules.Count} active");
         report.AppendLine($"Active rules: {(activeRules.Count == 0 ? "none" : string.Join(", ", activeRules.Select(rule => rule.Id)))}");
+        report.AppendLine(
+            $"Adaptive automation: {(string.IsNullOrWhiteSpace(_adaptiveStatusText) ? "idle" : _adaptiveStatusText)} " +
+            $"(pinned={_pinnedProfileName ?? "none"}, appliedProfile={_activeAutomationProfileName ?? "none"}, " +
+            $"manualOverride={_manualOverride.IsActive(DateTime.UtcNow)})");
 
         foreach (var display in resolved.Displays)
         {
@@ -1484,9 +1900,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _saveDebounce.Stop();
         _scheduleTimer.Stop();
         _automationTimer.Stop();
+        _foregroundDebounce.Stop();
+        _overrideTimer.Stop();
         Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _foregroundWatcher.ForegroundChanged -= OnForegroundChanged;
         _foregroundWatcher.Dispose();
+        DeactivateAdaptiveAutomation(immediate: true, updateStatus: false);
         _writeQueue.Dispose();
         CancelAllFades();
         RestoreAllActiveSchedules();

@@ -27,6 +27,7 @@ brighten everything at once.
 - **Link display sliders** so per-display changes stay in sync.
 - **Battery-aware dimming** that applies while the laptop runs on battery and restores on AC.
 - **Idle auto-dim** after a configurable period without input, restoring on activity.
+- **App profiles** that apply per-display brightness, warmth, gamma and contrast targets when a chosen application is in the foreground, with manual override, lock-screen pause, and tray pinning.
 - **Settings export/import** for backup or moving to another PC.
 - **Reapplies after sleep/wake, hot-plug, and display-mode changes.**
 - **Configurable global hotkeys** for master up/down and show/hide.
@@ -214,8 +215,7 @@ built so the embedded executable is signed too.
 
 ## Roadmap
 
-Phase 0 of the Adaptive Engine (context capture, priority resolver, coalesced writes) shipped in v1.14.0. The phased plan for the Lighter Adaptive Engine — context-aware app profiles, ambient light,
-workspaces, color matching, OSD replacement, remote API and optional AI — is in
+Phase 1 of the Adaptive Engine (application-based profiles, rules, manual override and tray pinning) shipped in v1.15.0, following Phase 0 in v1.14.0. The phased plan for the Lighter Adaptive Engine — ambient light, workspaces, color matching, OSD replacement, remote API and optional AI — is in
 [docs/adaptive-engine-roadmap.md](docs/adaptive-engine-roadmap.md).
 
 ## License

@@ -1,6 +1,6 @@
 ﻿#define MyAppName "Lighter"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.18.0"
+  #define MyAppVersion "1.18.1"
 #endif
 #define MyAppPublisher "hkaiman"
 #define MyAppUrl "https://github.com/hkaiman/lighter"
@@ -52,6 +52,7 @@ Name: "{autodesktop}\Lighter"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktop
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch Lighter"; Flags: nowait postinstall skipifsilent
+
 
 
 

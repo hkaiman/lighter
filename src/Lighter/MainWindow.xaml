@@ -51,7 +51,12 @@
                     </StackPanel>
                 </StackPanel>
 
-                <StackPanel Grid.Row="2" Margin="0,18,0,0">
+                <ScrollViewer Grid.Row="2"
+                              Margin="0,18,0,0"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Padding="0,0,2,0">
+                    <StackPanel>
                     <TextBlock Text="CONTROL"
                                FontSize="9.5"
                                FontWeight="SemiBold"
@@ -68,7 +73,7 @@
                                FontSize="9.5"
                                FontWeight="SemiBold"
                                Foreground="#5A6678"
-                               Margin="10,16,0,6" />
+                               Margin="10,8,0,4" />
                     <RadioButton Content="Presets"
                                  Tag="Presets"
                                  GroupName="Nav"
@@ -135,13 +140,14 @@
                                FontSize="9.5"
                                FontWeight="SemiBold"
                                Foreground="#5A6678"
-                               Margin="10,16,0,6" />
+                               Margin="10,8,0,4" />
                     <RadioButton Content="Diagnostics"
                                  Tag="Diagnostics"
                                  GroupName="Nav"
                                  Style="{StaticResource NavItem}"
                                  Checked="OnNavChecked" />
-                </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
 
                 <StackPanel Grid.Row="3">
                     <TextBlock x:Name="VersionText"
@@ -585,5 +591,6 @@
         </Grid>
     </Grid>
 </Window>
+
 
 

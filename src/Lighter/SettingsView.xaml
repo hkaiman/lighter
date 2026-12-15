@@ -548,13 +548,9 @@
                                            VerticalAlignment="Center"
                                            Foreground="{StaticResource TextSecondaryBrush}"
                                            Margin="0,0,8,0" />
-                                <ComboBox Width="150"
+                                <ComboBox Width="190"
                                           ItemsSource="{Binding CalibrationReferenceChoices}"
-                                          SelectedItem="{Binding SelectedReferenceLabel, Mode=TwoWay}"
-                                          Background="#0B0F14"
-                                          Foreground="{StaticResource TextPrimaryBrush}"
-                                          BorderBrush="{StaticResource StrokeBrush}"
-                                          FontSize="11" />
+                                          SelectedItem="{Binding SelectedReferenceLabel, Mode=TwoWay}" />
                             </StackPanel>
                             <TextBlock Text="Pick a reference display, tune the others, then use Match to reference to copy its color settings as a starting point and fine-tune by eye."
                                        FontSize="10.5"
@@ -564,10 +560,10 @@
                             <Grid Margin="0,4,0,4">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="64" />
-                                    <ColumnDefinition Width="56" />
-                                    <ColumnDefinition Width="56" />
-                                    <ColumnDefinition Width="70" />
+                                    <ColumnDefinition Width="88" />
+                                    <ColumnDefinition Width="78" />
+                                    <ColumnDefinition Width="78" />
+                                    <ColumnDefinition Width="90" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Display" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
                                 <TextBlock Grid.Column="1" Text="Kelvin" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
@@ -581,10 +577,10 @@
                                         <Grid Margin="0,0,0,4">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="64" />
-                                                <ColumnDefinition Width="56" />
-                                                <ColumnDefinition Width="56" />
-                                                <ColumnDefinition Width="70" />
+                                                <ColumnDefinition Width="88" />
+                                                <ColumnDefinition Width="78" />
+                                                <ColumnDefinition Width="78" />
+                                                <ColumnDefinition Width="90" />
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Text="{Binding Label}"
                                                        VerticalAlignment="Center"
@@ -683,11 +679,11 @@
                                                 <Grid Margin="0,8,0,3">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="56" />
-                                                        <ColumnDefinition Width="56" />
-                                                        <ColumnDefinition Width="56" />
-                                                        <ColumnDefinition Width="92" />
-                                                        <ColumnDefinition Width="96" />
+                                                        <ColumnDefinition Width="68" />
+                                                        <ColumnDefinition Width="68" />
+                                                        <ColumnDefinition Width="68" />
+                                                        <ColumnDefinition Width="98" />
+                                                        <ColumnDefinition Width="108" />
                                                     </Grid.ColumnDefinitions>
                                                     <TextBlock Text="Display" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
                                                     <TextBlock Grid.Column="1" Text="Bright %" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
@@ -702,11 +698,11 @@
                                                             <Grid Margin="0,0,0,4">
                                                                 <Grid.ColumnDefinitions>
                                                                     <ColumnDefinition Width="*" />
-                                                                    <ColumnDefinition Width="56" />
-                                                                    <ColumnDefinition Width="56" />
-                                                                    <ColumnDefinition Width="56" />
-                                                                    <ColumnDefinition Width="92" />
-                                                                    <ColumnDefinition Width="96" />
+                                                                    <ColumnDefinition Width="68" />
+                                                                    <ColumnDefinition Width="68" />
+                                                                    <ColumnDefinition Width="68" />
+                                                                    <ColumnDefinition Width="98" />
+                                                                    <ColumnDefinition Width="108" />
                                                                 </Grid.ColumnDefinitions>
                                                                 <TextBlock Text="{Binding Label}"
                                                                            VerticalAlignment="Center"
@@ -792,9 +788,9 @@
                             <Grid Margin="0,0,0,4">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="62" />
-                                    <ColumnDefinition Width="62" />
-                                    <ColumnDefinition Width="62" />
+                                    <ColumnDefinition Width="72" />
+                                    <ColumnDefinition Width="72" />
+                                    <ColumnDefinition Width="72" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Display" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
                                 <TextBlock Grid.Column="1" Text="Min %" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
@@ -807,9 +803,9 @@
                                         <Grid Margin="0,0,0,4">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="62" />
-                                                <ColumnDefinition Width="62" />
-                                                <ColumnDefinition Width="62" />
+                                                <ColumnDefinition Width="72" />
+                                                <ColumnDefinition Width="72" />
+                                                <ColumnDefinition Width="72" />
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Text="{Binding Label}"
                                                        VerticalAlignment="Center"
@@ -895,10 +891,10 @@
                                             <Grid Margin="0,8,0,3">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="62" />
-                                                    <ColumnDefinition Width="62" />
-                                                    <ColumnDefinition Width="62" />
-                                                    <ColumnDefinition Width="96" />
+                                                    <ColumnDefinition Width="72" />
+                                                    <ColumnDefinition Width="72" />
+                                                    <ColumnDefinition Width="72" />
+                                                    <ColumnDefinition Width="102" />
                                                 </Grid.ColumnDefinitions>
                                                 <TextBlock Text="Display" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
                                                 <TextBlock Grid.Column="1" Text="Bright %" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
@@ -912,10 +908,10 @@
                                                         <Grid Margin="0,0,0,4">
                                                             <Grid.ColumnDefinitions>
                                                                 <ColumnDefinition Width="*" />
-                                                                <ColumnDefinition Width="62" />
-                                                                <ColumnDefinition Width="62" />
-                                                                <ColumnDefinition Width="62" />
-                                                                <ColumnDefinition Width="96" />
+                                                                <ColumnDefinition Width="72" />
+                                                                <ColumnDefinition Width="72" />
+                                                                <ColumnDefinition Width="72" />
+                                                                <ColumnDefinition Width="102" />
                                                             </Grid.ColumnDefinitions>
                                                             <TextBlock Text="{Binding Label}"
                                                                        VerticalAlignment="Center"
@@ -980,7 +976,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="112" />
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="58" />
+                                <ColumnDefinition Width="78" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="On" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
@@ -998,7 +994,7 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="112" />
                                             <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="58" />
+                                            <ColumnDefinition Width="78" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <CheckBox IsChecked="{Binding Enabled}" Style="{StaticResource LighterCheckBox}" VerticalAlignment="Center" />
@@ -1008,7 +1004,7 @@
                                             <ComboBoxItem Content="Fullscreen" />
                                             <ComboBoxItem Content="Windowed" />
                                         </ComboBox>
-                                        <ComboBox Grid.Column="3" IsEditable="True" Text="{Binding ProfileName, UpdateSourceTrigger=PropertyChanged}" ItemsSource="{Binding DataContext.ProfileNames, RelativeSource={RelativeSource AncestorType=UserControl}}" Background="#0B0F14" Foreground="{StaticResource TextPrimaryBrush}" BorderBrush="{StaticResource StrokeBrush}" FontSize="11" Margin="0,0,6,0" />
+                                        <TextBox Grid.Column="3" Text="{Binding ProfileName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsTextBox}" Margin="0,0,6,0" />
                                         <TextBox Grid.Column="4" Text="{Binding PriorityText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsTextBox}" Margin="0,0,6,0" />
                                         <Button Grid.Column="5" Content="Remove" Command="{Binding DataContext.RemoveRuleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Style="{StaticResource GhostButton}" Padding="10,4" FontSize="11" />
                                     </Grid>

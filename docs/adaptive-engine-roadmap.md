@@ -1,7 +1,7 @@
 # Lighter Adaptive Engine — Product Roadmap
 
 **Status:** Proposal  
-**Baseline:** Lighter v1.18.0  
+**Baseline:** Lighter v1.18.1  
 **Date:** 2026-12-14
 
 ## Why this exists
@@ -509,3 +509,5 @@ Phase 0 is mandatory. Phases 2 and 3 can run in parallel with 1 once the engine 
 - 2026-12-14 — Phase 3 workspace and docking detection shipped in v1.17.0.
 - 2026-12-14 — Phase 4 multi-monitor color matching shipped in v1.18.0.
 
+
+- 2026-12-15 — v1.18.1 UI layout fixes (calibration fields, dark combos, sidebar scroll).

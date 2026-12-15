@@ -1,7 +1,7 @@
 # Lighter Adaptive Engine — Product Roadmap
 
 **Status:** Proposal  
-**Baseline:** Lighter v1.16.0  
+**Baseline:** Lighter v1.17.0  
 **Date:** 2026-12-14
 
 ## Why this exists
@@ -192,6 +192,13 @@ Profiles can also be linked to presets for backward compatibility.
     profiles and schedules, diagnostics sensor/lux details, and unit tests for mapping,
     hysteresis, smoothing and per-monitor curves.
 
+- **Phase 3 — Workspace / docking detection:** shipped in **v1.17.0**.
+  - Delivered: stable topology signatures shared with context detection, named workspaces with
+    per-display targets and link groups, Workspaces settings page with "Capture current setup"
+    and editable signatures for dock/KVM remapping, debounced re-evaluation on display changes
+    and wake, save-as-workspace prompt for unknown arrangements without overwriting settings,
+    app-profile precedence over workspace defaults, diagnostics, and signature/unknown tests.
+
 ## Phased roadmap
 
 Each phase ships independently. A phase is only complete when its acceptance criteria, tests and
@@ -297,6 +304,8 @@ phase.
 ---
 
 ### Phase 3 — Workspace / docking detection
+
+**Status:** Shipped in v1.17.0.
 
 **Goal:** Detect home/office/laptop-only setups and apply the right arrangement and defaults.
 
@@ -488,4 +497,5 @@ Phase 0 is mandatory. Phases 2 and 3 can run in parallel with 1 once the engine 
 - 2026-12-14 — Phase 0 engine foundation shipped in v1.14.0.
 - 2026-12-14 — Phase 1 application-based profiles shipped in v1.15.0.
 - 2026-12-14 — Phase 2 ambient-light adaptation shipped in v1.16.0.
+- 2026-12-14 — Phase 3 workspace and docking detection shipped in v1.17.0.
 

@@ -21,6 +21,7 @@ public sealed class AppSettings
     public bool AmbientEnabled { get; set; }
     public int AmbientRoomBrightness { get; set; } = 50;
     public Dictionary<string, AmbientCurve> AmbientCurves { get; set; } = new();
+    public List<Workspace> Workspaces { get; set; } = new();
     public string HotkeyMasterUp { get; set; } = "Ctrl+Alt+Up";
     public string HotkeyMasterDown { get; set; } = "Ctrl+Alt+Down";
     public string HotkeyToggleWindow { get; set; } = "Ctrl+Alt+L";

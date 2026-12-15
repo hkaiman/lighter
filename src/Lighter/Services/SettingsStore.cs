@@ -36,6 +36,7 @@ public static class SettingsStore
                     settings.AmbientCurves = new Dictionary<string, AmbientCurve>(
                         settings.AmbientCurves ?? new Dictionary<string, AmbientCurve>(),
                         StringComparer.OrdinalIgnoreCase);
+                    settings.Workspaces ??= new List<Workspace>();
                     if (!settings.AmbientCurves.ContainsKey("*"))
                     {
                         settings.AmbientCurves["*"] = new AmbientCurve();

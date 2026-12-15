@@ -263,7 +263,7 @@ public partial class MainWindow : Window
 
         if (isSettings)
         {
-            if (section is "Profiles" or "Rules" or "Ambient")
+            if (section is "Profiles" or "Rules" or "Ambient" or "Workspaces")
             {
                 _settingsViewModel.SyncAdaptiveEditors();
             }
@@ -278,6 +278,10 @@ public partial class MainWindow : Window
     }
 
     private void OnQuickClick(object sender, RoutedEventArgs e) => ShowQuickControls();
+
+    private void OnWorkspaceSaveClick(object sender, RoutedEventArgs e) => _viewModel.SaveCurrentWorkspace();
+
+    private void OnWorkspaceDismissClick(object sender, RoutedEventArgs e) => _viewModel.DismissWorkspacePrompt();
 
     private void OnSettingsSaveClick(object sender, RoutedEventArgs e)
     {

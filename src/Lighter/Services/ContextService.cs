@@ -95,12 +95,13 @@ public static class ContextService
             return "none";
         }
 
-        return string.Join("|", monitors
-            .OrderBy(monitor => monitor.Device.Left)
-            .ThenBy(monitor => monitor.Device.Top)
-            .Select(monitor =>
-                $"{(monitor.IsPrimary ? "*" : string.Empty)}{monitor.Device.HardwareId}" +
-                $"@{monitor.Device.Left},{monitor.Device.Top},{monitor.Device.Width}x{monitor.Device.Height}"));
+        return WorkspaceMatcher.BuildSignature(monitors.Select(monitor => new TopologyMonitor(
+            monitor.Device.HardwareId,
+            monitor.Device.Left,
+            monitor.Device.Top,
+            monitor.Device.Width,
+            monitor.Device.Height,
+            monitor.IsPrimary)));
     }
 
     private static bool IsFullscreen(IntPtr window, IReadOnlyList<MonitorViewModel> monitors)

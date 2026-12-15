@@ -510,6 +510,133 @@
 
                 </ScrollViewer>
 
+                <ScrollViewer x:Name="WorkspacesPage"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Padding="0,0,4,0"
+                              Visibility="Collapsed">
+                    <Border x:Name="WorkspacesSection" Padding="16"
+                            CornerRadius="12"
+                            Background="{StaticResource SurfaceBrush}"
+                            BorderBrush="{StaticResource StrokeBrush}"
+                            BorderThickness="1"
+                            Margin="0,0,0,12">
+                        <StackPanel>
+                            <Grid>
+                                <TextBlock Text="Workspaces"
+                                           FontSize="14"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Content="Capture current setup"
+                                            Command="{Binding CaptureWorkspaceCommand}"
+                                            Style="{StaticResource GhostButton}"
+                                            Padding="10,4"
+                                            FontSize="11" />
+                                    <Button Content="Add workspace"
+                                            Command="{Binding AddWorkspaceCommand}"
+                                            Style="{StaticResource GhostButton}"
+                                            Padding="10,4"
+                                            FontSize="11"
+                                            Margin="8,0,0,0" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="A workspace matches a display arrangement (topology signature) and applies base brightness, warmth, gamma, contrast and link groups. App profiles still win while their app is in the foreground. Edit the signature to remap a dock or KVM."
+                                       FontSize="11.5"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Margin="0,4,0,10"
+                                       TextWrapping="Wrap" />
+                            <ItemsControl ItemsSource="{Binding Workspaces}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#0B0F14"
+                                                BorderBrush="{StaticResource StrokeBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="10"
+                                                Margin="0,0,0,8">
+                                            <StackPanel>
+                                                <Grid>
+                                                    <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                                             Width="240"
+                                                             HorizontalAlignment="Left"
+                                                             Style="{StaticResource SettingsTextBox}" />
+                                                    <Button Content="Remove"
+                                                            Command="{Binding DataContext.RemoveWorkspaceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}"
+                                                            HorizontalAlignment="Right"
+                                                            Style="{StaticResource GhostButton}"
+                                                            Padding="10,4"
+                                                            FontSize="11" />
+                                                </Grid>
+                                                <TextBlock Text="Topology signature"
+                                                           FontSize="10"
+                                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                                           Margin="0,8,0,3" />
+                                                <TextBox Text="{Binding TopologySignature, UpdateSourceTrigger=PropertyChanged}"
+                                                         Style="{StaticResource SettingsTextBox}"
+                                                         FontSize="10.5" />
+                                                <Grid Margin="0,8,0,3">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="56" />
+                                                        <ColumnDefinition Width="56" />
+                                                        <ColumnDefinition Width="56" />
+                                                        <ColumnDefinition Width="92" />
+                                                        <ColumnDefinition Width="96" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Display" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                                                    <TextBlock Grid.Column="1" Text="Bright %" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                                                    <TextBlock Grid.Column="2" Text="Warmth %" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                                                    <TextBlock Grid.Column="3" Text="Contrast %" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                                                    <TextBlock Grid.Column="4" Text="Gamma dim" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                                                    <TextBlock Grid.Column="5" Text="Link group" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                                                </Grid>
+                                                <ItemsControl ItemsSource="{Binding Targets}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Grid Margin="0,0,0,4">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="56" />
+                                                                    <ColumnDefinition Width="56" />
+                                                                    <ColumnDefinition Width="56" />
+                                                                    <ColumnDefinition Width="92" />
+                                                                    <ColumnDefinition Width="96" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Text="{Binding Label}"
+                                                                           VerticalAlignment="Center"
+                                                                           FontSize="11"
+                                                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                                                           TextTrimming="CharacterEllipsis"
+                                                                           Margin="0,0,6,0" />
+                                                                <TextBox Grid.Column="1" Text="{Binding BrightnessText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsTextBox}" Margin="0,0,4,0" />
+                                                                <TextBox Grid.Column="2" Text="{Binding WarmthText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsTextBox}" Margin="0,0,4,0" />
+                                                                <TextBox Grid.Column="3" Text="{Binding ContrastText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsTextBox}" Margin="0,0,4,0" />
+                                                                <ComboBox Grid.Column="4" SelectedIndex="{Binding GammaMode, Mode=TwoWay}" Background="#0B0F14" Foreground="{StaticResource TextPrimaryBrush}" BorderBrush="{StaticResource StrokeBrush}" FontSize="11" Margin="0,0,4,0">
+                                                                    <ComboBoxItem Content="Inherit" />
+                                                                    <ComboBoxItem Content="On" />
+                                                                    <ComboBoxItem Content="Off" />
+                                                                </ComboBox>
+                                                                <TextBox Grid.Column="5" Text="{Binding LinkGroup, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsTextBox}" />
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="Unknown arrangements never overwrite saved brightness; Lighter offers a Save as workspace banner on the Displays page instead."
+                                       FontSize="10.5"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Margin="0,8,0,0"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </ScrollViewer>
+
                 <ScrollViewer x:Name="AmbientPage"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled"

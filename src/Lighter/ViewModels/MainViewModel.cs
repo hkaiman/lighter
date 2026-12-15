@@ -37,6 +37,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _ambientActive;
     private bool _ambientEvaluating;
     private readonly string _selfProcessName = Process.GetCurrentProcess().ProcessName;
+    private Workspace? _activeWorkspace;
+    private readonly Dictionary<string, string> _workspaceLinkGroupByMonitor = new(StringComparer.OrdinalIgnoreCase);
+    private string _workspacePromptText = string.Empty;
+    private bool _workspacePromptVisible;
     private string? _activeAutomationRuleId;
     private string? _activeAutomationProfileName;
     private string? _appliedAutomationSignature;
@@ -199,6 +203,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             ? $"Light sensor available - last reading {lux:0.#} lux."
             : "Light sensor available - waiting for a reading."
         : "No ambient-light sensor detected. Using the manual room-brightness fallback.";
+
+    public IReadOnlyList<Workspace> Workspaces => _settings.Workspaces;
+
+    public string? ActiveWorkspaceName => _activeWorkspace?.Name;
+
+    public string WorkspacePromptText => _workspacePromptText;
+
+    public Visibility WorkspaceBannerVisibility =>
+        _workspacePromptVisible ? Visibility.Visible : Visibility.Collapsed;
 
     public ObservableCollection<BrightnessPreset> Presets { get; }
 
@@ -791,6 +804,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         ApplyGammaForAll();
         EvaluateSchedules();
+        EvaluateWorkspace(promptOnUnknown: false);
         EvaluateAdaptiveAutomation(force: true);
 
         HotkeysChanged?.Invoke(this, EventArgs.Empty);
@@ -1187,6 +1201,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
             EvaluateSchedules();
             ApplyGammaForAll();
+            EvaluateWorkspace();
             EvaluateAdaptiveAutomation(force: true);
             DisplaysLoaded?.Invoke(this, EventArgs.Empty);
         }
@@ -1358,19 +1373,41 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             _tempDimRestore.Clear();
         }
 
-        if (_linkDisplays && !_applyingSchedule && _suppressSaveFades == 0)
+        if (!_applyingSchedule && _suppressSaveFades == 0)
         {
-            _linkingDisplays = true;
-            try
+            if (_linkDisplays)
             {
-                foreach (var other in Monitors.Where(m => !ReferenceEquals(m, monitor)))
+                _linkingDisplays = true;
+                try
                 {
-                    other.Percent = monitor.Percent;
+                    foreach (var other in Monitors.Where(m => !ReferenceEquals(m, monitor)))
+                    {
+                        other.Percent = monitor.Percent;
+                    }
+                }
+                finally
+                {
+                    _linkingDisplays = false;
                 }
             }
-            finally
+            else if (_workspaceLinkGroupByMonitor.TryGetValue(monitor.SettingsKey, out var group)
+                     && !string.IsNullOrWhiteSpace(group))
             {
-                _linkingDisplays = false;
+                _linkingDisplays = true;
+                try
+                {
+                    foreach (var other in Monitors.Where(m =>
+                                 !ReferenceEquals(m, monitor)
+                                 && _workspaceLinkGroupByMonitor.TryGetValue(m.SettingsKey, out var otherGroup)
+                                 && string.Equals(otherGroup, group, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        other.Percent = monitor.Percent;
+                    }
+                }
+                finally
+                {
+                    _linkingDisplays = false;
+                }
             }
         }
     }
@@ -1498,6 +1535,179 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             dispatcher.BeginInvoke(Update);
         }
+    }
+
+    public void ApplyWorkspaceSettings(IReadOnlyList<Workspace> workspaces)
+    {
+        _settings.Workspaces = workspaces.Select(workspace => workspace.Clone()).ToList();
+        _activeWorkspace = null;
+        _workspaceLinkGroupByMonitor.Clear();
+        SaveNow();
+        EvaluateWorkspace(promptOnUnknown: false);
+        EvaluateAdaptiveAutomation(force: true);
+    }
+
+    public void SaveCurrentWorkspace()
+    {
+        if (Monitors.Count == 0)
+        {
+            return;
+        }
+
+        var index = 1;
+        string name;
+        do
+        {
+            name = $"Workspace {index}";
+            index++;
+        }
+        while (_settings.Workspaces.Any(workspace =>
+            string.Equals(workspace.Name, name, StringComparison.OrdinalIgnoreCase)));
+
+        var workspace = new Workspace
+        {
+            Name = name,
+            TopologySignature = ContextService.BuildTopology(Monitors)
+        };
+
+        foreach (var monitor in Monitors)
+        {
+            var target = new DisplayTarget
+            {
+                Brightness = (int)Math.Round(monitor.Percent),
+                Warmth = _settings.Warmth
+            };
+
+            if (monitor.UsesSoftwareDim)
+            {
+                target.GammaDimming = _settings.GammaDimming;
+            }
+
+            if (monitor.Device.Supported
+                && monitor.Device.Backend == BrightnessBackend.Ddc
+                && monitor.Device.SupportsContrast
+                && monitor.Device.ContrastMaximum > 0)
+            {
+                target.Contrast = (int)Math.Round(monitor.Device.Contrast * 100.0 / monitor.Device.ContrastMaximum);
+            }
+
+            workspace.Targets[monitor.SettingsKey] = target;
+
+            if (_workspaceLinkGroupByMonitor.TryGetValue(monitor.SettingsKey, out var group)
+                && !string.IsNullOrWhiteSpace(group))
+            {
+                workspace.LinkGroupByMonitor[monitor.SettingsKey] = group;
+            }
+        }
+
+        _settings.Workspaces.Add(workspace);
+        _activeWorkspace = workspace;
+        BuildWorkspaceLinkGroups(workspace);
+        HideWorkspacePrompt();
+        SaveNow();
+        Status = $"Workspace \"{workspace.Name}\" saved for this display arrangement.";
+    }
+
+    public void DismissWorkspacePrompt() => HideWorkspacePrompt();
+
+    private void EvaluateWorkspace(bool promptOnUnknown = true)
+    {
+        if (_loading || Monitors.Count == 0)
+        {
+            return;
+        }
+
+        var signature = ContextService.BuildTopology(Monitors);
+        var workspace = WorkspaceMatcher.Match(_settings.Workspaces, signature);
+        if (workspace is null)
+        {
+            _activeWorkspace = null;
+            _workspaceLinkGroupByMonitor.Clear();
+
+            if (promptOnUnknown && _settings.Workspaces.Count > 0)
+            {
+                ShowWorkspacePrompt(
+                    "This display arrangement is not saved as a workspace. Existing brightness settings were left unchanged.");
+            }
+            else
+            {
+                HideWorkspacePrompt();
+            }
+
+            return;
+        }
+
+        HideWorkspacePrompt();
+        _activeWorkspace = workspace;
+        BuildWorkspaceLinkGroups(workspace);
+        DeactivateAmbient(updateStatus: false);
+
+        var targets = new Dictionary<string, DisplayTarget>(StringComparer.OrdinalIgnoreCase);
+        var fadeTargets = new Dictionary<MonitorViewModel, int>();
+
+        foreach (var monitor in Monitors)
+        {
+            if (!workspace.Targets.TryGetValue(monitor.SettingsKey, out var target))
+            {
+                continue;
+            }
+
+            targets[monitor.SettingsKey] = target;
+
+            if (target.Brightness.HasValue)
+            {
+                fadeTargets[monitor] = Math.Clamp(target.Brightness.Value, 0, 100);
+            }
+
+            if (target.Contrast.HasValue
+                && monitor.Device.Supported
+                && monitor.Device.Backend == BrightnessBackend.Ddc
+                && monitor.Device.SupportsContrast)
+            {
+                SetContrast(monitor, Math.Clamp(target.Contrast.Value, 0, 100));
+            }
+        }
+
+        if (fadeTargets.Count > 0)
+        {
+            FadeTo(fadeTargets, persist: false, durationMs: 300);
+        }
+
+        ApplyGammaForAutomation(targets);
+        Status = $"Workspace \"{workspace.Name}\" active.";
+    }
+
+    private void BuildWorkspaceLinkGroups(Workspace workspace)
+    {
+        _workspaceLinkGroupByMonitor.Clear();
+        foreach (var pair in workspace.LinkGroupByMonitor)
+        {
+            if (!string.IsNullOrWhiteSpace(pair.Value))
+            {
+                _workspaceLinkGroupByMonitor[pair.Key] = pair.Value.Trim();
+            }
+        }
+    }
+
+    private void ShowWorkspacePrompt(string text)
+    {
+        _workspacePromptText = text;
+        _workspacePromptVisible = true;
+        OnPropertyChanged(nameof(WorkspacePromptText));
+        OnPropertyChanged(nameof(WorkspaceBannerVisibility));
+    }
+
+    private void HideWorkspacePrompt()
+    {
+        if (!_workspacePromptVisible && string.IsNullOrEmpty(_workspacePromptText))
+        {
+            return;
+        }
+
+        _workspacePromptVisible = false;
+        _workspacePromptText = string.Empty;
+        OnPropertyChanged(nameof(WorkspacePromptText));
+        OnPropertyChanged(nameof(WorkspaceBannerVisibility));
     }
 
     public void ApplyAmbientSettings(bool enabled, int roomBrightness, IReadOnlyDictionary<string, AmbientCurve> curves)
@@ -1887,6 +2097,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 return;
             }
 
+            if (_activeWorkspace is not null && _activeWorkspace.Targets.Count > 0)
+            {
+                return;
+            }
+
             double normalized;
             string reading;
 
@@ -2079,6 +2294,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         report.AppendLine(
             $"Ambient: enabled={_settings.AmbientEnabled}, {AmbientSensorStatus} " +
             $"room={_settings.AmbientRoomBrightness}%, lastLux={AmbientLastLux?.ToString("0.#") ?? "none"}");
+        report.AppendLine(
+            $"Workspace: active={_activeWorkspace?.Name ?? "none"}, known={_settings.Workspaces.Count}, " +
+            $"signature={ContextService.BuildTopology(Monitors)}, prompt={_workspacePromptVisible}");
 
         foreach (var display in resolved.Displays)
         {

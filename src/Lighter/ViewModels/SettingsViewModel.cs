@@ -78,8 +78,82 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         AdaptiveRules = new ObservableCollection<RuleEditorViewModel>();
         ProfileNames = new ObservableCollection<string>();
         AmbientCurves = new ObservableCollection<AmbientCurveEditorViewModel>();
+        Workspaces = new ObservableCollection<WorkspaceEditorViewModel>();
         LoadAdaptiveEditors();
         LoadAmbientCurves();
+        LoadWorkspaces();
+
+        AddWorkspaceCommand = new RelayCommand(() =>
+        {
+            var index = 1;
+            string name;
+            do
+            {
+                name = $"Workspace {index}";
+                index++;
+            }
+            while (Workspaces.Any(workspace => string.Equals(workspace.Name, name, StringComparison.OrdinalIgnoreCase)));
+
+            Workspaces.Add(new WorkspaceEditorViewModel(
+                new Workspace
+                {
+                    Name = name,
+                    TopologySignature = ContextService.BuildTopology(_main.Monitors)
+                },
+                TargetChoices()));
+        });
+
+        CaptureWorkspaceCommand = new RelayCommand(() =>
+        {
+            var index = 1;
+            string name;
+            do
+            {
+                name = $"Workspace {index}";
+                index++;
+            }
+            while (Workspaces.Any(workspace => string.Equals(workspace.Name, name, StringComparison.OrdinalIgnoreCase)));
+
+            var workspace = new Workspace
+            {
+                Name = name,
+                TopologySignature = ContextService.BuildTopology(_main.Monitors)
+            };
+
+            foreach (var monitor in _main.Monitors)
+            {
+                var target = new DisplayTarget
+                {
+                    Brightness = (int)Math.Round(monitor.Percent),
+                    Warmth = _main.Warmth
+                };
+
+                if (monitor.UsesSoftwareDim)
+                {
+                    target.GammaDimming = _main.GammaDimming;
+                }
+
+                if (monitor.Device.Supported
+                    && monitor.Device.Backend == BrightnessBackend.Ddc
+                    && monitor.Device.SupportsContrast
+                    && monitor.Device.ContrastMaximum > 0)
+                {
+                    target.Contrast = (int)Math.Round(monitor.Device.Contrast * 100.0 / monitor.Device.ContrastMaximum);
+                }
+
+                workspace.Targets[monitor.SettingsKey] = target;
+            }
+
+            Workspaces.Add(new WorkspaceEditorViewModel(workspace, TargetChoices()));
+        });
+
+        RemoveWorkspaceCommand = new RelayCommand<WorkspaceEditorViewModel>(workspace =>
+        {
+            if (workspace is not null)
+            {
+                Workspaces.Remove(workspace);
+            }
+        });
 
         AddProfileCommand = new RelayCommand(() =>
         {
@@ -234,6 +308,14 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     public ObservableCollection<string> ProfileNames { get; }
 
     public ObservableCollection<AmbientCurveEditorViewModel> AmbientCurves { get; }
+
+    public ObservableCollection<WorkspaceEditorViewModel> Workspaces { get; }
+
+    public RelayCommand AddWorkspaceCommand { get; }
+
+    public RelayCommand CaptureWorkspaceCommand { get; }
+
+    public RelayCommand<WorkspaceEditorViewModel> RemoveWorkspaceCommand { get; }
 
     public bool AmbientEnabled
     {
@@ -687,6 +769,11 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
 
         EnsureAmbientCurves();
+        foreach (var workspace in Workspaces)
+        {
+            workspace.EnsureTargets(choices);
+        }
+
         _ambientSensorStatus = _main.AmbientSensorStatus;
         OnPropertyChanged(nameof(AmbientSensorStatus));
         RebuildProfileNames();
@@ -722,6 +809,15 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
             _main.AmbientCurves.TryGetValue(key, out var explicitCurve);
             AmbientCurves.Add(new AmbientCurveEditorViewModel(key, label, explicitCurve ?? fallback));
+        }
+    }
+
+    private void LoadWorkspaces()
+    {
+        Workspaces.Clear();
+        foreach (var workspace in _main.Workspaces.OrderBy(workspace => workspace.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            Workspaces.Add(new WorkspaceEditorViewModel(workspace, TargetChoices()));
         }
     }
 
@@ -808,6 +904,81 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
         AdaptiveProfiles.Add(new ProfileEditorViewModel(profile, TargetChoices()));
         RebuildProfileNames();
+    }
+
+    private bool TryBuildWorkspaces(out List<Workspace> workspaces, out string error)
+    {
+        workspaces = new List<Workspace>();
+        error = string.Empty;
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var editor in Workspaces)
+        {
+            var name = editor.Name.Trim();
+            if (name.Length == 0)
+            {
+                error = "Every workspace needs a name.";
+                return false;
+            }
+
+            if (!names.Add(name))
+            {
+                error = $"Workspace name \"{name}\" is used more than once.";
+                return false;
+            }
+
+            var signature = editor.TopologySignature.Trim();
+            if (signature.Length == 0)
+            {
+                error = $"Workspace \"{name}\" needs a topology signature.";
+                return false;
+            }
+
+            var workspace = new Workspace
+            {
+                Id = editor.Id,
+                Name = name,
+                TopologySignature = signature
+            };
+
+            foreach (var targetEditor in editor.Targets)
+            {
+                if (!TryParseOptionalPercent(targetEditor.BrightnessText, out var brightness, out error)
+                    || !TryParseOptionalPercent(targetEditor.WarmthText, out var warmth, out error)
+                    || !TryParseOptionalPercent(targetEditor.ContrastText, out var contrast, out error))
+                {
+                    error = $"Workspace \"{name}\" / {targetEditor.Label}: {error}";
+                    return false;
+                }
+
+                bool? gamma = targetEditor.GammaMode switch
+                {
+                    1 => true,
+                    2 => false,
+                    _ => null
+                };
+
+                if (brightness.HasValue || warmth.HasValue || contrast.HasValue || gamma.HasValue)
+                {
+                    workspace.Targets[targetEditor.Key] = new DisplayTarget
+                    {
+                        Brightness = brightness,
+                        Warmth = warmth,
+                        Contrast = contrast,
+                        GammaDimming = gamma
+                    };
+                }
+
+                if (!string.IsNullOrWhiteSpace(targetEditor.LinkGroup))
+                {
+                    workspace.LinkGroupByMonitor[targetEditor.Key] = targetEditor.LinkGroup.Trim();
+                }
+            }
+
+            workspaces.Add(workspace);
+        }
+
+        return true;
     }
 
     private bool TryBuildAmbient(out int roomBrightness, out Dictionary<string, AmbientCurve> curves, out string error)
@@ -1068,6 +1239,11 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             return false;
         }
 
+        if (!TryBuildWorkspaces(out var workspaces, out error))
+        {
+            return false;
+        }
+
         _main.ApplySettings(
             Presets,
             _masterUp,
@@ -1086,6 +1262,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             (int)Math.Round(IdleDimPercent));
         _main.ApplyAmbientSettings(AmbientEnabled, ambientRoomBrightness, ambientCurves);
         _main.ApplyAdaptiveSettings(adaptiveProfiles, adaptiveRules, overrideSeconds);
+        _main.ApplyWorkspaceSettings(workspaces);
 
         return true;
     }

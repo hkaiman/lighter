@@ -47,7 +47,8 @@ brighten everything at once.
 - **Start with Windows**, and optional **close/minimize to tray**.
 - **Single instance** — launching again brings the existing window forward.
 - **Command line and `lighter://` automation** for scripts and Stream Deck.
-- **Quick controls panel** and a per-display tray menu with preset levels.
+- **Quick controls panel** (Fluent-style borderless rounded flyout with system backdrop fallback, keyboard access and screen-reader labels) and a per-display tray menu with preset levels.
+- **First-run onboarding** explaining per-display/master sliders, presets, close-to-tray behavior, the hidden-icons/taskbar icon and the show/hide hotkey; dismissible and remembered.
 - **Start minimized** to the tray, with a matching installer option.
 - **Per-display schedules** — multiple time windows, each targeting all displays or a single display, with optional **sunset → sunrise** timing based on your latitude/longitude.
 - **Diagnostics** report with per-display backend, DDC/CI errors, probe timing, compatibility entry/quirks, HDR/10-bit mode, calibration state and automation reasoning, plus an exportable diagnostics zip and redacted compatibility report copy for the GitHub issue template.
@@ -227,7 +228,7 @@ built so the embedded executable is signed too.
 
 ## Roadmap
 
-Phase 12 of the Adaptive Engine (compatibility probe/submission runner, provenance and automated database validation) shipped in v1.26.0, following Phase 11 (HDR/SDR brightness management) in v1.25.0 and Phases 0–10. The v2.0 release gate remains and now explicitly covers HDR/SDR/10-bit/Auto Color Management validation, measured performance KPIs, UX simplification/onboarding and distribution polish. Next are Phase 13 Windows 11 Fluent/UX integration, Phase 14 multi-language support, and Phase 15 automated hardware validation harness. Details are in
+Phase 13 of the Adaptive Engine (Fluent quick panel, high-contrast fallback and first-run onboarding; light theme/MSIX packaging deferred to v2.0 polish) shipped in v1.27.0, following Phase 12 (compatibility probe/validation) in v1.26.0, Phase 11 (HDR/SDR) in v1.25.0 and Phases 0–10. The v2.0 release gate remains. Next are Phase 14 multi-language support and Phase 15 automated hardware validation harness. Details are in
 [docs/adaptive-engine-roadmap.md](docs/adaptive-engine-roadmap.md).
 
 ## License

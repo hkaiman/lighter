@@ -34,6 +34,7 @@ public sealed class AppSettings
     public bool LanEnabled { get; set; }
     public int LanPort { get; set; } = 47821;
     public List<LanPairedDevice> LanDevices { get; set; } = new();
+    public bool OnboardingCompleted { get; set; }
     public string HotkeyMasterUp { get; set; } = "Ctrl+Alt+Up";
     public string HotkeyMasterDown { get; set; } = "Ctrl+Alt+Down";
     public string HotkeyToggleWindow { get; set; } = "Ctrl+Alt+L";

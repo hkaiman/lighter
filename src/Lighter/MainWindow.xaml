@@ -236,6 +236,38 @@
                                   Padding="0,0,4,0">
                         <StackPanel>
                             <Border Margin="0,0,0,12"
+                                    Padding="14"
+                                    CornerRadius="12"
+                                    Background="{StaticResource AccentSoftBrush}"
+                                    BorderBrush="{StaticResource AccentBrush}"
+                                    BorderThickness="1"
+                                    Visibility="{Binding OnboardingVisibility}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Welcome to Lighter"
+                                                   FontSize="13.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource AccentBrush}" />
+                                        <TextBlock Text="Use the sliders below for per-display or all-display brightness; saved presets are next to the master slider. Closing the window hides Lighter to the notification area: look under the ^ hidden-icons menu, drag the Lighter icon onto the taskbar, or press Ctrl+Alt+L to show/hide. Advanced automation (profiles, schedules, ambient, calibration, workspaces, compatibility and API) lives in Settings and Diagnostics."
+                                                   FontSize="11.5"
+                                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,4,0,0" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1"
+                                            Content="Got it"
+                                            Click="OnOnboardingDismissClick"
+                                            Style="{StaticResource GhostButton}"
+                                            VerticalAlignment="Top"
+                                            Margin="12,0,0,0" />
+                                </Grid>
+                            </Border>
+
+                            <Border Margin="0,0,0,12"
                                     Padding="12,10"
                                     CornerRadius="12"
                                     Background="{StaticResource AccentSoftBrush}"

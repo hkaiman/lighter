@@ -13,11 +13,16 @@ public partial class QuickPanelWindow : Window
         InitializeComponent();
         DataContext = viewModel;
 
-        Loaded += (_, _) => ApplyDarkTitleBar();
+        Loaded += (_, _) =>
+        {
+            PositionNearTray();
+            ApplyFluentWindowStyle();
+        };
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape)
             {
+                e.Handled = true;
                 Close();
             }
         };
@@ -25,8 +30,23 @@ public partial class QuickPanelWindow : Window
 
     private void OnCloseClick(object sender, RoutedEventArgs e) => Close();
 
-    private void ApplyDarkTitleBar()
+    private void PositionNearTray()
     {
+        var workArea = SystemParameters.WorkArea;
+        Left = Math.Max(workArea.Left, workArea.Right - Width - 12);
+        Top = Math.Max(workArea.Top, workArea.Bottom - Height - 12);
+    }
+
+    private void ApplyFluentWindowStyle()
+    {
+        if (SystemParameters.HighContrast)
+        {
+            RootCard.Background = SystemColors.WindowBrush;
+            RootCard.BorderBrush = SystemColors.WindowTextBrush;
+            RootCard.SetValue(System.Windows.Documents.TextElement.ForegroundProperty, SystemColors.WindowTextBrush);
+            return;
+        }
+
         var handle = new WindowInteropHelper(this).Handle;
         if (handle == IntPtr.Zero)
         {
@@ -44,5 +64,16 @@ public partial class QuickPanelWindow : Window
 
         var text = 0x00F8F4F2;
         NativeMethods.DwmSetWindowAttribute(handle, 36, ref text, sizeof(int));
+
+        var round = 2;
+        NativeMethods.DwmSetWindowAttribute(handle, 33, ref round, sizeof(int));
+
+        var acrylic = 3;
+        if (NativeMethods.DwmSetWindowAttribute(handle, 38, ref acrylic, sizeof(int)) != 0)
+        {
+            // Older Windows 10 builds do not support system backdrops; the solid card remains.
+            RootCard.Background = new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(0x14, 0x1A, 0x22));
+        }
     }
 }

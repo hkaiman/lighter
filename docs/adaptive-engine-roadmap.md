@@ -1,7 +1,7 @@
 # Lighter Adaptive Engine — Product Roadmap
 
 **Status:** Proposal  
-**Baseline:** Lighter v1.26.0  
+**Baseline:** Lighter v1.27.0  
 **Date:** 2026-12-14
 
 ## Why this exists
@@ -263,6 +263,13 @@ Profiles can also be linked to presets for backward compatibility.
     applied to devices and shown in Diagnostics, `scripts/validate-compatibility.ps1` schema and
     checksum validation, CI validation step on every build/PR, updated bundled database (v3),
     and probe/provenance tests.
+
+- **Phase 13 — Windows 11 native integration and Fluent flyout:** partially shipped in **v1.27.0**.
+  - Delivered: borderless rounded Fluent-style quick panel anchored near the taskbar, Windows 11
+    system backdrop/rounded-corner DWM attributes with solid fallback, high-contrast fallback,
+    keyboard Escape/tab-cycle support, automation labels, and first-run onboarding covering
+    sliders, presets, close-to-tray, hidden-icons/taskbar pinning and show/hide hotkey.
+  - Deferred to the v2.0 UX/distribution gate: full light theme, optional MSIX/Store packaging.
 
 ## Phased roadmap
 
@@ -661,6 +668,8 @@ transport encryption and strict loopback-by-default tests.
 
 ### Phase 13 — Windows 11 native integration and Fluent flyout
 
+**Status:** Partially shipped in v1.27.0 (Fluent quick panel, high-contrast fallback, onboarding; light theme and MSIX packaging deferred to v2.0 polish).
+
 **Goal:** Improve everyday UX on Windows 11 without depending on unsupported OS hooks.
 
 **Scope**
@@ -835,4 +844,5 @@ Phase 0 is mandatory. Phases 2 and 3 can run in parallel with 1 once the engine 
 - 2026-12-15 — Phase 11 HDR/SDR brightness management shipped in v1.25.0.
 - 2026-12-15 — Reliability-first focus folded into Phase 12/13/15 and the v2.0 gate without renumbering phases.
 - 2026-12-15 — Phase 12 compatibility probe runner, provenance and automated validation shipped in v1.26.0.
+- 2026-12-15 — Phase 13 Fluent quick panel, high-contrast fallback and first-run onboarding shipped in v1.27.0 (light theme/MSIX deferred).
 - 2026-12-15 — v1.22.1 canonical LF checksum hashing for compatibility database.

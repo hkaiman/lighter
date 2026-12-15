@@ -54,6 +54,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly List<string> _lanAudit = new();
     private string _lanStatusText = "LAN access disabled (opt-in only).";
     private string _lanPairingCodeText = string.Empty;
+    private bool _onboardingVisible;
     private string? _activeAutomationRuleId;
     private string? _activeAutomationProfileName;
     private string? _appliedAutomationSignature;
@@ -95,6 +96,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         _settings = SettingsStore.Load();
         _lanAccess = new LanAccessService(_settings.LanDevices, OnLanPairedDevicesChanged);
+        _onboardingVisible = !_settings.OnboardingCompleted;
         _writeQueue = new DisplayWriteQueue<MonitorViewModel>(WriteBrightness, ReportFailure);
         _foregroundWatcher = new ForegroundWatcher();
         _foregroundWatcher.ForegroundChanged += OnForegroundChanged;
@@ -256,6 +258,21 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public string LanPairingCodeText => _lanPairingCodeText;
 
     public Visibility LanBannerVisibility => _settings.LanEnabled ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility OnboardingVisibility => _onboardingVisible ? Visibility.Visible : Visibility.Collapsed;
+
+    public void CompleteOnboarding()
+    {
+        if (!_onboardingVisible)
+        {
+            return;
+        }
+
+        _onboardingVisible = false;
+        _settings.OnboardingCompleted = true;
+        SaveNow();
+        OnPropertyChanged(nameof(OnboardingVisibility));
+    }
 
     public bool AiProviderEnabled => _settings.AiProviderEnabled;
 

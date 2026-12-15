@@ -348,6 +348,8 @@ public partial class MainWindow : Window
 
     private void OnWorkspaceDismissClick(object sender, RoutedEventArgs e) => _viewModel.DismissWorkspacePrompt();
 
+    private void OnOnboardingDismissClick(object sender, RoutedEventArgs e) => _viewModel.CompleteOnboarding();
+
     private void OnSettingsSaveClick(object sender, RoutedEventArgs e)
     {
         if (_settingsViewModel.TrySave(out var error))

@@ -1,7 +1,7 @@
 # Lighter Adaptive Engine — Product Roadmap
 
 **Status:** Proposal  
-**Baseline:** Lighter v1.22.0  
+**Baseline:** Lighter v1.22.1  
 **Date:** 2026-12-14
 
 ## Why this exists
@@ -228,7 +228,7 @@ Profiles can also be linked to presets for backward compatibility.
     automation hot path, Assistant settings page, and tests for example parsing, rejecting
     invalid rules and provider opt-in behavior.
 
-- **Phase 8 — Hardware compatibility network and reliability hardening:** shipped in **v1.22.0**.
+- **Phase 8 — Hardware compatibility network and reliability hardening:** shipped in **v1.22.1**.
   - Delivered: expanded compatibility schema (brand/model/firmware/connection/color controls/test
     results), strict schema validation for bundled and downloaded databases with hash checks,
     redacted "Compatibility report" copy in Diagnostics, HDR/10-bit reporting via DisplayConfig,
@@ -484,7 +484,7 @@ claiming colorimeter accuracy.
 
 ### Phase 8 — Hardware compatibility network and reliability hardening
 
-**Status:** Shipped in v1.22.0.
+**Status:** Shipped in v1.22.1.
 
 **Goal:** Make existing features reliable together across real monitors, docks and USB-C setups, and grow the compatibility database into a maintained community asset.
 
@@ -638,4 +638,5 @@ Phase 0 is mandatory. Phases 2 and 3 can run in parallel with 1 once the engine 
 - 2026-12-15 — Phase 5 complete controls and compatibility database shipped in v1.19.0.
 - 2026-12-15 — Phase 6 local REST API and SSE events shipped in v1.20.0.
 - 2026-12-15 — Phase 7 optional AI rule assistant shipped in v1.21.0.
-- 2026-12-15 — Phase 8 hardware compatibility and reliability hardening shipped in v1.22.0.
+- 2026-12-15 — Phase 8 hardware compatibility and reliability hardening shipped in v1.22.1.
+- 2026-12-15 — v1.22.1 canonical LF checksum hashing for compatibility database.

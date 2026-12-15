@@ -33,11 +33,11 @@ public sealed class CompatibilityDatabaseService
         {
             if (File.Exists(UserPath) && File.Exists(UserHashPath))
             {
-                var bytes = File.ReadAllBytes(UserPath);
+                var text = File.ReadAllText(UserPath);
                 var expectedHash = File.ReadAllText(UserHashPath).Trim();
-                if (VerifyBytes(bytes, expectedHash))
+                if (VerifyHash(text, expectedHash))
                 {
-                    var parsed = CompatibilityDatabase.Parse(Encoding.UTF8.GetString(bytes));
+                    var parsed = CompatibilityDatabase.Parse(text);
                     if (parsed is not null)
                     {
                         return new CompatibilityDatabaseService(parsed, loadedUserUpdate: true);
@@ -230,10 +230,12 @@ public sealed class CompatibilityDatabaseService
     }
 
     public static string ComputeSha256(string content)
-        => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(content))).ToLowerInvariant();
+        => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(NormalizeLineEndings(content)))).ToLowerInvariant();
 
     public static bool VerifyHash(string content, string expectedSha256)
-        => VerifyBytes(Encoding.UTF8.GetBytes(content), expectedSha256);
+        => string.Equals(ComputeSha256(content), expectedSha256.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private static string NormalizeLineEndings(string content) => content.Replace("\r\n", "\n");
 
     public static bool VerifyBytes(byte[] bytes, string expectedSha256)
     {

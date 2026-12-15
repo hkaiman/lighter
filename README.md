@@ -223,7 +223,7 @@ built so the embedded executable is signed too.
 
 ## Roadmap
 
-Phase 8 of the Adaptive Engine (hardware compatibility and reliability hardening) shipped in v1.22.0, following Phase 7 (AI assistant) in v1.21.0, Phase 6 (local REST API) in v1.20.0, Phase 5 (advanced controls + compatibility database) in v1.19.0, Phase 4 (color matching) in v1.18.0, Phase 3 (workspaces) in v1.17.0, Phase 2 (ambient light) in v1.16.0, Phase 1 (application profiles) in v1.15.0 and Phase 0 in v1.14.0. The remaining optional phase is secure LAN/mobile control (Phase 9); v2.0 is the release gate after hardware validation and KPIs pass. Details are in
+Phase 8 of the Adaptive Engine (hardware compatibility and reliability hardening) shipped in v1.22.1, following Phase 7 (AI assistant) in v1.21.0, Phase 6 (local REST API) in v1.20.0, Phase 5 (advanced controls + compatibility database) in v1.19.0, Phase 4 (color matching) in v1.18.0, Phase 3 (workspaces) in v1.17.0, Phase 2 (ambient light) in v1.16.0, Phase 1 (application profiles) in v1.15.0 and Phase 0 in v1.14.0. The remaining optional phase is secure LAN/mobile control (Phase 9); v2.0 is the release gate after hardware validation and KPIs pass. Details are in
 [docs/adaptive-engine-roadmap.md](docs/adaptive-engine-roadmap.md).
 
 ## License

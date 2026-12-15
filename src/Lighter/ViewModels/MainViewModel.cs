@@ -41,6 +41,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly Dictionary<string, string> _workspaceLinkGroupByMonitor = new(StringComparer.OrdinalIgnoreCase);
     private string _workspacePromptText = string.Empty;
     private bool _workspacePromptVisible;
+    private readonly HashSet<string> _calibrationDdcApplied = new(StringComparer.OrdinalIgnoreCase);
     private string? _activeAutomationRuleId;
     private string? _activeAutomationProfileName;
     private string? _appliedAutomationSignature;
@@ -212,6 +213,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public Visibility WorkspaceBannerVisibility =>
         _workspacePromptVisible ? Visibility.Visible : Visibility.Collapsed;
+
+    public bool CalibrationEnabled => _settings.CalibrationEnabled;
+
+    public CalibrationProfile Calibration => _settings.Calibration;
 
     public ObservableCollection<BrightnessPreset> Presets { get; }
 
@@ -806,6 +811,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         EvaluateSchedules();
         EvaluateWorkspace(promptOnUnknown: false);
         EvaluateAdaptiveAutomation(force: true);
+        ApplyCalibration();
 
         HotkeysChanged?.Invoke(this, EventArgs.Empty);
         Status = "Settings saved.";
@@ -1203,6 +1209,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             ApplyGammaForAll();
             EvaluateWorkspace();
             EvaluateAdaptiveAutomation(force: true);
+            ApplyCalibration();
             DisplaysLoaded?.Invoke(this, EventArgs.Empty);
         }
         catch (Exception ex)
@@ -1537,6 +1544,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    public void ApplyCalibrationSettings(bool enabled, CalibrationProfile profile)
+    {
+        _settings.CalibrationEnabled = enabled;
+        _settings.Calibration = profile.Clone();
+        SaveNow();
+        ApplyCalibration();
+    }
+
     public void ApplyWorkspaceSettings(IReadOnlyList<Workspace> workspaces)
     {
         _settings.Workspaces = workspaces.Select(workspace => workspace.Clone()).ToList();
@@ -1609,6 +1624,96 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public void DismissWorkspacePrompt() => HideWorkspacePrompt();
+
+    private CalibrationTarget? CalibrationTargetFor(MonitorViewModel monitor)
+    {
+        if (!_settings.CalibrationEnabled)
+        {
+            return null;
+        }
+
+        var key = CalibrationPlanner.KeyFor(monitor.Device, monitor.SettingsKey);
+        return _settings.Calibration.Targets.TryGetValue(key, out var target) ? target : null;
+    }
+
+    private void ApplyCalibration()
+    {
+        if (_loading || Monitors.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var monitor in Monitors)
+        {
+            var key = CalibrationPlanner.KeyFor(monitor.Device, monitor.SettingsKey);
+            var target = CalibrationTargetFor(monitor);
+            var mode = CalibrationPlanner.ChooseMode(monitor.Device, target);
+
+            if (mode == CalibrationApplyMode.DdcGain && target is not null)
+            {
+                _gamma.ApplyCalibration(monitor.Device, null);
+                var gains = CalibrationPlanner.GetRgbGain(target.Kelvin);
+                if (SetRgbGain(monitor, gains.Red, gains.Green, gains.Blue))
+                {
+                    _calibrationDdcApplied.Add(key);
+                }
+            }
+            else if (mode == CalibrationApplyMode.GammaRamp && target is not null)
+            {
+                if (_calibrationDdcApplied.Remove(key)
+                    && monitor.Device.Supported
+                    && monitor.Device.SupportsRgbGain)
+                {
+                    SetRgbGain(monitor, 1.0, 1.0, 1.0);
+                }
+
+                _gamma.ApplyCalibration(monitor.Device, target);
+            }
+            else
+            {
+                if (_calibrationDdcApplied.Remove(key)
+                    && monitor.Device.Supported
+                    && monitor.Device.SupportsRgbGain)
+                {
+                    SetRgbGain(monitor, 1.0, 1.0, 1.0);
+                }
+
+                _gamma.ApplyCalibration(monitor.Device, null);
+            }
+
+            if (target?.Contrast is int contrast)
+            {
+                SetContrast(monitor, Math.Clamp(contrast, 0, 100));
+            }
+        }
+    }
+
+    private bool SetRgbGain(MonitorViewModel monitor, double red, double green, double blue)
+    {
+        try
+        {
+            return _service.SetRgbGain(monitor.Device, red, green, blue);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private void ResetCalibrationDdc()
+    {
+        foreach (var key in _calibrationDdcApplied.ToList())
+        {
+            var monitor = Monitors.FirstOrDefault(item =>
+                string.Equals(CalibrationPlanner.KeyFor(item.Device, item.SettingsKey), key, StringComparison.OrdinalIgnoreCase));
+            if (monitor is not null && monitor.Device.Supported && monitor.Device.SupportsRgbGain)
+            {
+                SetRgbGain(monitor, 1.0, 1.0, 1.0);
+            }
+        }
+
+        _calibrationDdcApplied.Clear();
+    }
 
     private void EvaluateWorkspace(bool promptOnUnknown = true)
     {
@@ -2329,6 +2434,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
 
             report.AppendLine($"    Status: {device.Diagnostics}");
+            var calibrationTarget = CalibrationTargetFor(monitor);
+            var calibrationMode = CalibrationPlanner.ChooseMode(device, calibrationTarget);
+            report.AppendLine($"    Calibration: enabled={_settings.CalibrationEnabled}, mode={calibrationMode}");
+            foreach (var warning in CalibrationPlanner.GetWarnings(device, calibrationTarget))
+            {
+                report.AppendLine($"    Calibration warning: {warning}");
+            }
+
             report.AppendLine();
         }
 
@@ -2350,6 +2463,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _ambientLight.Dispose();
         DeactivateAmbient(immediate: true, updateStatus: false);
         DeactivateAdaptiveAutomation(immediate: true, updateStatus: false);
+        ResetCalibrationDdc();
         _writeQueue.Dispose();
         CancelAllFades();
         RestoreAllActiveSchedules();

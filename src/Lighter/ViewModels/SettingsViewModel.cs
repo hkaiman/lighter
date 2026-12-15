@@ -41,6 +41,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private bool _ambientEnabled;
     private double _ambientRoomBrightness;
     private string _ambientSensorStatus = string.Empty;
+    private bool _calibrationEnabled;
+    private string _selectedReferenceLabel = string.Empty;
+    private string _calibrationMessage = string.Empty;
     private string _validationMessage = string.Empty;
     private string _updateStatus = string.Empty;
     private bool _isChecking;
@@ -79,9 +82,36 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         ProfileNames = new ObservableCollection<string>();
         AmbientCurves = new ObservableCollection<AmbientCurveEditorViewModel>();
         Workspaces = new ObservableCollection<WorkspaceEditorViewModel>();
+        CalibrationTargets = new ObservableCollection<CalibrationTargetEditor>();
+        CalibrationReferenceChoices = new ObservableCollection<string>();
+        _calibrationEnabled = main.CalibrationEnabled;
         LoadAdaptiveEditors();
         LoadAmbientCurves();
         LoadWorkspaces();
+        LoadCalibrationTargets();
+
+        ApplyReferenceCommand = new RelayCommand(() =>
+        {
+            var reference = CalibrationTargets.FirstOrDefault(target =>
+                string.Equals(target.Label, _selectedReferenceLabel, StringComparison.OrdinalIgnoreCase));
+            if (reference is null)
+            {
+                _calibrationMessage = "Select a reference display first.";
+                OnPropertyChanged(nameof(CalibrationMessage));
+                return;
+            }
+
+            foreach (var target in CalibrationTargets.Where(target => !ReferenceEquals(target, reference)))
+            {
+                target.KelvinText = reference.KelvinText;
+                target.GammaText = reference.GammaText;
+                target.ContrastText = reference.ContrastText;
+                target.BrightnessText = reference.BrightnessText;
+            }
+
+            _calibrationMessage = $"Applied {reference.Label} color settings to the other displays. Fine-tune each display and Save.";
+            OnPropertyChanged(nameof(CalibrationMessage));
+        });
 
         AddWorkspaceCommand = new RelayCommand(() =>
         {
@@ -310,6 +340,44 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     public ObservableCollection<AmbientCurveEditorViewModel> AmbientCurves { get; }
 
     public ObservableCollection<WorkspaceEditorViewModel> Workspaces { get; }
+
+    public ObservableCollection<CalibrationTargetEditor> CalibrationTargets { get; }
+
+    public ObservableCollection<string> CalibrationReferenceChoices { get; }
+
+    public RelayCommand ApplyReferenceCommand { get; }
+
+    public bool CalibrationEnabled
+    {
+        get => _calibrationEnabled;
+        set
+        {
+            if (_calibrationEnabled == value)
+            {
+                return;
+            }
+
+            _calibrationEnabled = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string SelectedReferenceLabel
+    {
+        get => _selectedReferenceLabel;
+        set
+        {
+            if (_selectedReferenceLabel == value)
+            {
+                return;
+            }
+
+            _selectedReferenceLabel = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string CalibrationMessage => _calibrationMessage;
 
     public RelayCommand AddWorkspaceCommand { get; }
 
@@ -774,6 +842,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             workspace.EnsureTargets(choices);
         }
 
+        EnsureCalibrationTargets();
         _ambientSensorStatus = _main.AmbientSensorStatus;
         OnPropertyChanged(nameof(AmbientSensorStatus));
         RebuildProfileNames();
@@ -809,6 +878,62 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
             _main.AmbientCurves.TryGetValue(key, out var explicitCurve);
             AmbientCurves.Add(new AmbientCurveEditorViewModel(key, label, explicitCurve ?? fallback));
+        }
+    }
+
+    private void LoadCalibrationTargets()
+    {
+        CalibrationTargets.Clear();
+        CalibrationReferenceChoices.Clear();
+
+        foreach (var monitor in _main.Monitors)
+        {
+            var key = CalibrationPlanner.KeyFor(monitor.Device, monitor.SettingsKey);
+            _main.Calibration.Targets.TryGetValue(key, out var target);
+            CalibrationTargets.Add(new CalibrationTargetEditor(key, monitor.Title, target));
+            CalibrationReferenceChoices.Add(monitor.Title);
+        }
+
+        foreach (var pair in _main.Calibration.Targets)
+        {
+            if (CalibrationTargets.Any(existing => string.Equals(existing.Key, pair.Key, StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
+            CalibrationTargets.Add(new CalibrationTargetEditor(pair.Key, pair.Key, pair.Value));
+        }
+
+        _selectedReferenceLabel = CalibrationReferenceChoices.FirstOrDefault() ?? string.Empty;
+    }
+
+    private void EnsureCalibrationTargets()
+    {
+        foreach (var monitor in _main.Monitors)
+        {
+            var key = CalibrationPlanner.KeyFor(monitor.Device, monitor.SettingsKey);
+            var existing = CalibrationTargets.FirstOrDefault(target =>
+                string.Equals(target.Key, key, StringComparison.OrdinalIgnoreCase));
+            if (existing is not null)
+            {
+                existing.Label = monitor.Title;
+                continue;
+            }
+
+            _main.Calibration.Targets.TryGetValue(key, out var target);
+            CalibrationTargets.Add(new CalibrationTargetEditor(key, monitor.Title, target));
+        }
+
+        CalibrationReferenceChoices.Clear();
+        foreach (var target in CalibrationTargets.Where(target => target.Label.StartsWith("Display ", StringComparison.OrdinalIgnoreCase)))
+        {
+            CalibrationReferenceChoices.Add(target.Label);
+        }
+
+        if (!CalibrationReferenceChoices.Contains(_selectedReferenceLabel))
+        {
+            _selectedReferenceLabel = CalibrationReferenceChoices.FirstOrDefault() ?? string.Empty;
+            OnPropertyChanged(nameof(SelectedReferenceLabel));
         }
     }
 
@@ -904,6 +1029,48 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
         AdaptiveProfiles.Add(new ProfileEditorViewModel(profile, TargetChoices()));
         RebuildProfileNames();
+    }
+
+    private bool TryBuildCalibration(out CalibrationProfile profile, out string error)
+    {
+        profile = new CalibrationProfile();
+        error = string.Empty;
+
+        foreach (var row in CalibrationTargets)
+        {
+            if (!int.TryParse(row.KelvinText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var kelvin)
+                || kelvin < CalibrationPlanner.MinKelvin
+                || kelvin > CalibrationPlanner.MaxKelvin)
+            {
+                error = $"Calibration \"{row.Label}\": Kelvin must be between {CalibrationPlanner.MinKelvin} and {CalibrationPlanner.MaxKelvin}.";
+                return false;
+            }
+
+            if (!double.TryParse(row.GammaText.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var gamma)
+                || gamma < CalibrationPlanner.MinGamma
+                || gamma > CalibrationPlanner.MaxGamma)
+            {
+                error = $"Calibration \"{row.Label}\": gamma must be between {CalibrationPlanner.MinGamma:0.0} and {CalibrationPlanner.MaxGamma:0.0}.";
+                return false;
+            }
+
+            if (!TryParseOptionalPercent(row.ContrastText, out var contrast, out error)
+                || !TryParseOptionalPercent(row.BrightnessText, out var brightness, out error))
+            {
+                error = $"Calibration \"{row.Label}\": {error}";
+                return false;
+            }
+
+            profile.Targets[row.Key] = new CalibrationTarget
+            {
+                Kelvin = kelvin,
+                Gamma = gamma,
+                Contrast = contrast,
+                Brightness = brightness
+            };
+        }
+
+        return true;
     }
 
     private bool TryBuildWorkspaces(out List<Workspace> workspaces, out string error)
@@ -1244,6 +1411,11 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             return false;
         }
 
+        if (!TryBuildCalibration(out var calibrationProfile, out error))
+        {
+            return false;
+        }
+
         _main.ApplySettings(
             Presets,
             _masterUp,
@@ -1263,6 +1435,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _main.ApplyAmbientSettings(AmbientEnabled, ambientRoomBrightness, ambientCurves);
         _main.ApplyAdaptiveSettings(adaptiveProfiles, adaptiveRules, overrideSeconds);
         _main.ApplyWorkspaceSettings(workspaces);
+        _main.ApplyCalibrationSettings(CalibrationEnabled, calibrationProfile);
 
         return true;
     }

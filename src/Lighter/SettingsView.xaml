@@ -510,6 +510,110 @@
 
                 </ScrollViewer>
 
+                <ScrollViewer x:Name="CalibrationPage"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Padding="0,0,4,0"
+                              Visibility="Collapsed">
+                    <Border x:Name="CalibrationSection" Padding="16"
+                            CornerRadius="12"
+                            Background="{StaticResource SurfaceBrush}"
+                            BorderBrush="{StaticResource StrokeBrush}"
+                            BorderThickness="1"
+                            Margin="0,0,0,12">
+                        <StackPanel>
+                            <Grid>
+                                <TextBlock Text="Color calibration"
+                                           FontSize="14"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center" />
+                                <Button Content="Match to reference"
+                                        Command="{Binding ApplyReferenceCommand}"
+                                        Style="{StaticResource GhostButton}"
+                                        Padding="10,4"
+                                        FontSize="11"
+                                        HorizontalAlignment="Right" />
+                            </Grid>
+                            <TextBlock Text="Tune white point (Kelvin), gamma and contrast per display so mixed-brand monitors look consistent. DDC RGB gain is used when the display reports it; otherwise Lighter falls back to a gamma ramp. Brightness stays controlled by Displays, profiles, schedules and ambient light."
+                                       FontSize="11.5"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Margin="0,4,0,10"
+                                       TextWrapping="Wrap" />
+                            <CheckBox Content="Enable color calibration"
+                                      AutomationProperties.Name="Enable color calibration"
+                                      IsChecked="{Binding CalibrationEnabled}"
+                                      Style="{StaticResource LighterCheckBox}" />
+                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                <TextBlock Text="Reference display"
+                                           VerticalAlignment="Center"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           Margin="0,0,8,0" />
+                                <ComboBox Width="150"
+                                          ItemsSource="{Binding CalibrationReferenceChoices}"
+                                          SelectedItem="{Binding SelectedReferenceLabel, Mode=TwoWay}"
+                                          Background="#0B0F14"
+                                          Foreground="{StaticResource TextPrimaryBrush}"
+                                          BorderBrush="{StaticResource StrokeBrush}"
+                                          FontSize="11" />
+                            </StackPanel>
+                            <TextBlock Text="Pick a reference display, tune the others, then use Match to reference to copy its color settings as a starting point and fine-tune by eye."
+                                       FontSize="10.5"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Margin="0,6,0,8"
+                                       TextWrapping="Wrap" />
+                            <Grid Margin="0,4,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="64" />
+                                    <ColumnDefinition Width="56" />
+                                    <ColumnDefinition Width="56" />
+                                    <ColumnDefinition Width="70" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Display" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Column="1" Text="Kelvin" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Column="2" Text="Gamma" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Column="3" Text="Contrast %" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Column="4" Text="Ref bright %" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding CalibrationTargets}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,0,0,4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="64" />
+                                                <ColumnDefinition Width="56" />
+                                                <ColumnDefinition Width="56" />
+                                                <ColumnDefinition Width="70" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Label}"
+                                                       VerticalAlignment="Center"
+                                                       FontSize="11"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Margin="0,0,6,0" />
+                                            <TextBox Grid.Column="1" Text="{Binding KelvinText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsTextBox}" Margin="0,0,5,0" />
+                                            <TextBox Grid.Column="2" Text="{Binding GammaText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsTextBox}" Margin="0,0,5,0" />
+                                            <TextBox Grid.Column="3" Text="{Binding ContrastText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsTextBox}" Margin="0,0,5,0" />
+                                            <TextBox Grid.Column="4" Text="{Binding BrightnessText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsTextBox}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="{Binding CalibrationMessage}"
+                                       FontSize="11"
+                                       Foreground="{StaticResource AccentBrush}"
+                                       Margin="0,8,0,0"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Text="Kelvin 2500-6500 (6500 neutral), gamma 0.50-2.00 (1.00 neutral). Ref bright is saved as a reference and never applied automatically. HDR and 10-bit color modes can limit matching accuracy; per-display DDC/gamma fallback warnings are listed in Diagnostics."
+                                       FontSize="10.5"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Margin="0,8,0,0"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </ScrollViewer>
+
                 <ScrollViewer x:Name="WorkspacesPage"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled"

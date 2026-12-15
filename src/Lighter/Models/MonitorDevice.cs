@@ -38,4 +38,7 @@ public sealed class MonitorDevice
     public bool SupportsInputSource { get; set; }
     public int InputSource { get; set; }
     public int InputSourceMaximum { get; set; }
+
+    public bool SupportsRgbGain { get; set; }
+    public int RgbGainMaximum { get; set; }
 }

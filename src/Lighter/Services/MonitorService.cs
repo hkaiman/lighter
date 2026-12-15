@@ -9,6 +9,9 @@ public sealed class MonitorService : IDisposable
     private const byte VcpContrast = 0x12;
     private const byte VcpColorPreset = 0x14;
     private const byte VcpInputSource = 0x60;
+    private const byte VcpRgbGainRed = 0x16;
+    private const byte VcpRgbGainGreen = 0x18;
+    private const byte VcpRgbGainBlue = 0x1A;
 
     private readonly object _gate = new();
     private readonly WmiBrightnessService _wmi = new();
@@ -142,6 +145,30 @@ public sealed class MonitorService : IDisposable
                 device.ColorPreset = value;
             }
 
+            return ok;
+        }
+    }
+
+    public bool SetRgbGain(MonitorDevice device, double red, double green, double blue)
+    {
+        lock (_gate)
+        {
+            if (_disposed
+                || device.Handle == IntPtr.Zero
+                || !device.SupportsRgbGain
+                || device.RgbGainMaximum <= 0)
+            {
+                return false;
+            }
+
+            var maximum = (uint)device.RgbGainMaximum;
+            var redValue = (uint)Math.Round(maximum * Math.Clamp(red, 0, 1));
+            var greenValue = (uint)Math.Round(maximum * Math.Clamp(green, 0, 1));
+            var blueValue = (uint)Math.Round(maximum * Math.Clamp(blue, 0, 1));
+
+            var ok = SetVcpWithRetry(device.Handle, VcpRgbGainRed, redValue);
+            ok &= SetVcpWithRetry(device.Handle, VcpRgbGainGreen, greenValue);
+            ok &= SetVcpWithRetry(device.Handle, VcpRgbGainBlue, blueValue);
             return ok;
         }
     }
@@ -307,6 +334,15 @@ public sealed class MonitorService : IDisposable
             device.InputSource = (int)input;
             device.InputSourceMaximum = (int)inputMax;
             notes.Add($"input source {input}");
+        }
+
+        if (TryGetVcp(device.Handle, VcpRgbGainRed, out var red, out var redMax)
+            && TryGetVcp(device.Handle, VcpRgbGainGreen, out var green, out var greenMax)
+            && TryGetVcp(device.Handle, VcpRgbGainBlue, out var blue, out var blueMax))
+        {
+            device.SupportsRgbGain = true;
+            device.RgbGainMaximum = (int)Math.Max(redMax, Math.Max(greenMax, blueMax));
+            notes.Add($"RGB gain {red}/{green}/{blue} max {device.RgbGainMaximum}");
         }
 
         if (notes.Count > 0)

@@ -1,7 +1,7 @@
 # Lighter Adaptive Engine — Product Roadmap
 
 **Status:** Proposal  
-**Baseline:** Lighter v1.17.0  
+**Baseline:** Lighter v1.18.0  
 **Date:** 2026-12-14
 
 ## Why this exists
@@ -199,6 +199,13 @@ Profiles can also be linked to presets for backward compatibility.
     and wake, save-as-workspace prompt for unknown arrangements without overwriting settings,
     app-profile precedence over workspace defaults, diagnostics, and signature/unknown tests.
 
+- **Phase 4 — Multi-monitor color matching:** shipped in **v1.18.0**.
+  - Delivered: per-monitor calibration targets by hardware ID (Kelvin, gamma, optional contrast
+    and reference brightness), DDC RGB-gain application when supported with gamma-ramp fallback,
+    calibration composed into the gamma service without touching brightness, Calibration settings
+    page with "Match to reference", persistence across restart and reapply after refresh/wake,
+    HDR/10-bit/DDC fallback warnings in UI and Diagnostics, and calibration tests.
+
 ## Phased roadmap
 
 Each phase ships independently. A phase is only complete when its acceptance criteria, tests and
@@ -331,6 +338,8 @@ phase.
 ---
 
 ### Phase 4 — Multi-monitor color matching
+
+**Status:** Shipped in v1.18.0.
 
 **Goal:** Make mixed-brand monitors look consistent.
 
@@ -498,4 +507,5 @@ Phase 0 is mandatory. Phases 2 and 3 can run in parallel with 1 once the engine 
 - 2026-12-14 — Phase 1 application-based profiles shipped in v1.15.0.
 - 2026-12-14 — Phase 2 ambient-light adaptation shipped in v1.16.0.
 - 2026-12-14 — Phase 3 workspace and docking detection shipped in v1.17.0.
+- 2026-12-14 — Phase 4 multi-monitor color matching shipped in v1.18.0.
 

@@ -197,6 +197,7 @@ public partial class SettingsView : UserControl
         ColorPage.Visibility = section == "Color" ? Visibility.Visible : Visibility.Collapsed;
         AutomationPage.Visibility = section == "Automation" ? Visibility.Visible : Visibility.Collapsed;
         AmbientPage.Visibility = section == "Ambient" ? Visibility.Visible : Visibility.Collapsed;
+        CalibrationPage.Visibility = section == "Calibration" ? Visibility.Visible : Visibility.Collapsed;
         WorkspacesPage.Visibility = section == "Workspaces" ? Visibility.Visible : Visibility.Collapsed;
         ProfilesPage.Visibility = section == "Profiles" ? Visibility.Visible : Visibility.Collapsed;
         RulesPage.Visibility = section == "Rules" ? Visibility.Visible : Visibility.Collapsed;
@@ -211,6 +212,7 @@ public partial class SettingsView : UserControl
             "Color" => ColorPage,
             "Automation" => AutomationPage,
             "Ambient" => AmbientPage,
+            "Calibration" => CalibrationPage,
             "Workspaces" => WorkspacesPage,
             "Profiles" => ProfilesPage,
             "Rules" => RulesPage,

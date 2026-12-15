@@ -99,6 +99,11 @@
                                  GroupName="Nav"
                                  Style="{StaticResource NavItem}"
                                  Checked="OnNavChecked" />
+                    <RadioButton Content="Calibration"
+                                 Tag="Calibration"
+                                 GroupName="Nav"
+                                 Style="{StaticResource NavItem}"
+                                 Checked="OnNavChecked" />
                     <RadioButton Content="Workspaces"
                                  Tag="Workspaces"
                                  GroupName="Nav"

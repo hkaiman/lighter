@@ -675,6 +675,30 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    public bool SetVolume(MonitorViewModel monitor, int percent)
+    {
+        try
+        {
+            return _service.SetVolume(monitor.Device, percent);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public bool SetPowerMode(MonitorViewModel monitor, int mode)
+    {
+        try
+        {
+            return _service.SetPowerMode(monitor.Device, mode);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public bool SetInputSource(MonitorViewModel monitor, int value)
     {
         try
@@ -2434,6 +2458,16 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
 
             report.AppendLine($"    Status: {device.Diagnostics}");
+            report.AppendLine(
+                $"    Probe: {device.ProbeMilliseconds} ms; DDC delay {device.DdcDelayMs} ms x{device.DdcRetries}; " +
+                $"safe brightness {device.SafeMinPercent}-{device.SafeMaxPercent}%");
+            report.AppendLine(
+                $"    Compatibility: {(string.IsNullOrWhiteSpace(device.CompatibilityName) ? "none" : device.CompatibilityName)}" +
+                (device.CompatibilityQuirks.Count == 0 ? string.Empty : $" ({string.Join(" ", device.CompatibilityQuirks)})"));
+            report.AppendLine(
+                $"    Controls: contrast={device.SupportsContrast}, color={device.SupportsColorPreset}, " +
+                $"input={device.SupportsInputSource}, volume={device.SupportsVolume}, power={device.SupportsPowerMode}, " +
+                $"rgbGain={device.SupportsRgbGain}");
             var calibrationTarget = CalibrationTargetFor(monitor);
             var calibrationMode = CalibrationPlanner.ChooseMode(device, calibrationTarget);
             report.AppendLine($"    Calibration: enabled={_settings.CalibrationEnabled}, mode={calibrationMode}");

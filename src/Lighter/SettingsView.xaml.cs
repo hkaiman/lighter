@@ -122,6 +122,32 @@ public partial class SettingsView : UserControl
 
     private void OnOpenReleasePage(object sender, RoutedEventArgs e) => ViewModel?.OpenReleasePage();
 
+    private async void OnUpdateCompatibility(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        var button = sender as Button;
+        if (button is not null)
+        {
+            button.IsEnabled = false;
+        }
+
+        try
+        {
+            await viewModel.UpdateCompatibilityAsync();
+        }
+        finally
+        {
+            if (button is not null)
+            {
+                button.IsEnabled = true;
+            }
+        }
+    }
+
     private void OnExportSettings(object sender, RoutedEventArgs e)
     {
         if (ViewModel is not { } viewModel)

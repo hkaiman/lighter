@@ -1115,6 +1115,16 @@
                                    Foreground="{StaticResource TextSecondaryBrush}"
                                    Margin="0,10,0,0"
                                    TextWrapping="Wrap" />
+                        <Button Content="Update compatibility database"
+                                Click="OnUpdateCompatibility"
+                                Style="{StaticResource GhostButton}"
+                                HorizontalAlignment="Left"
+                                Margin="0,12,0,0" />
+                        <TextBlock Text="{Binding CompatibilityUpdateStatus}"
+                                   FontSize="11"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Margin="0,8,0,0"
+                                   TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
                 </ScrollViewer>

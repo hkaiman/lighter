@@ -97,6 +97,67 @@
                     </StackPanel>
                 </Border>
 
+                <Border x:Name="VolumeSection"
+                        Padding="16"
+                        CornerRadius="12"
+                        Background="{StaticResource SurfaceBrush}"
+                        BorderBrush="{StaticResource StrokeBrush}"
+                        BorderThickness="1"
+                        Margin="0,0,0,12">
+                    <StackPanel>
+                        <Grid>
+                            <TextBlock Text="Volume"
+                                       FontSize="13.5"
+                                       FontWeight="SemiBold" />
+                            <TextBlock x:Name="VolumeLabel"
+                                       FontSize="13"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource AccentBrush}"
+                                       HorizontalAlignment="Right" />
+                        </Grid>
+                        <Slider x:Name="VolumeSlider"
+                                Margin="0,12,0,0"
+                                Style="{StaticResource LighterSlider}"
+                                Minimum="0"
+                                Maximum="100" />
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="PowerSection"
+                        Padding="16"
+                        CornerRadius="12"
+                        Background="{StaticResource SurfaceBrush}"
+                        BorderBrush="{StaticResource StrokeBrush}"
+                        BorderThickness="1"
+                        Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="Power mode"
+                                   FontSize="13.5"
+                                   FontWeight="SemiBold" />
+                        <TextBlock Text="Power actions turn the display off or put it to sleep. Confirmation is required."
+                                   FontSize="11.5"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Margin="0,3,0,10"
+                                   TextWrapping="Wrap" />
+                        <WrapPanel>
+                            <Button Content="Standby"
+                                    Tag="2"
+                                    Click="OnPowerClick"
+                                    Style="{StaticResource GhostButton}"
+                                    Margin="0,0,8,0" />
+                            <Button Content="Suspend"
+                                    Tag="3"
+                                    Click="OnPowerClick"
+                                    Style="{StaticResource GhostButton}"
+                                    Margin="0,0,8,0" />
+                            <Button Content="Power off"
+                                    Tag="4"
+                                    Click="OnPowerClick"
+                                    Style="{StaticResource GhostButton}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
                 <TextBlock x:Name="StatusText"
                            FontSize="11.5"
                            Foreground="{StaticResource TextSecondaryBrush}"

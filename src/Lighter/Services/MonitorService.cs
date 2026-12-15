@@ -1,4 +1,5 @@
-﻿using System.Runtime.InteropServices;
+﻿using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Threading;
 using Lighter.Models;
 
@@ -12,9 +13,12 @@ public sealed class MonitorService : IDisposable
     private const byte VcpRgbGainRed = 0x16;
     private const byte VcpRgbGainGreen = 0x18;
     private const byte VcpRgbGainBlue = 0x1A;
+    private const byte VcpVolume = 0x62;
+    private const byte VcpPowerMode = 0xD6;
 
     private readonly object _gate = new();
     private readonly WmiBrightnessService _wmi = new();
+    private readonly CompatibilityDatabaseService _compatibility = CompatibilityDatabaseService.Load();
     private readonly List<MonitorDevice> _devices = new();
     private bool _disposed;
 
@@ -66,7 +70,7 @@ public sealed class MonitorService : IDisposable
                 return false;
             }
 
-            percent = Math.Clamp(percent, 0, 100);
+            percent = Math.Clamp(percent, Math.Max(0, device.SafeMinPercent), Math.Min(100, device.SafeMaxPercent));
 
             if (device.Backend == BrightnessBackend.Wmi)
             {
@@ -120,7 +124,7 @@ public sealed class MonitorService : IDisposable
 
             var clamped = Math.Clamp(percent, 0, 100);
             var value = (uint)Math.Round(device.ContrastMaximum * (clamped / 100.0));
-            var ok = SetVcpWithRetry(device.Handle, VcpContrast, value);
+            var ok = SetVcpWithRetry(device.Handle, VcpContrast, value, device.DdcDelayMs, device.DdcRetries);
             if (ok)
             {
                 device.Contrast = (int)value;
@@ -139,7 +143,7 @@ public sealed class MonitorService : IDisposable
                 return false;
             }
 
-            var ok = SetVcpWithRetry(device.Handle, VcpColorPreset, (uint)value);
+            var ok = SetVcpWithRetry(device.Handle, VcpColorPreset, (uint)value, device.DdcDelayMs, device.DdcRetries);
             if (ok)
             {
                 device.ColorPreset = value;
@@ -166,9 +170,49 @@ public sealed class MonitorService : IDisposable
             var greenValue = (uint)Math.Round(maximum * Math.Clamp(green, 0, 1));
             var blueValue = (uint)Math.Round(maximum * Math.Clamp(blue, 0, 1));
 
-            var ok = SetVcpWithRetry(device.Handle, VcpRgbGainRed, redValue);
-            ok &= SetVcpWithRetry(device.Handle, VcpRgbGainGreen, greenValue);
-            ok &= SetVcpWithRetry(device.Handle, VcpRgbGainBlue, blueValue);
+            var ok = SetVcpWithRetry(device.Handle, VcpRgbGainRed, redValue, device.DdcDelayMs, device.DdcRetries);
+            ok &= SetVcpWithRetry(device.Handle, VcpRgbGainGreen, greenValue, device.DdcDelayMs, device.DdcRetries);
+            ok &= SetVcpWithRetry(device.Handle, VcpRgbGainBlue, blueValue, device.DdcDelayMs, device.DdcRetries);
+            return ok;
+        }
+    }
+
+    public bool SetVolume(MonitorDevice device, int percent)
+    {
+        lock (_gate)
+        {
+            if (_disposed || device.Handle == IntPtr.Zero || !device.SupportsVolume || device.VolumeMaximum <= 0)
+            {
+                return false;
+            }
+
+            var clamped = Math.Clamp(percent, 0, 100);
+            var value = (uint)Math.Round(device.VolumeMaximum * (clamped / 100.0));
+            var ok = SetVcpWithRetry(device.Handle, VcpVolume, value, device.DdcDelayMs, device.DdcRetries);
+            if (ok)
+            {
+                device.Volume = (int)value;
+            }
+
+            return ok;
+        }
+    }
+
+    public bool SetPowerMode(MonitorDevice device, int mode)
+    {
+        lock (_gate)
+        {
+            if (_disposed || device.Handle == IntPtr.Zero || !device.SupportsPowerMode)
+            {
+                return false;
+            }
+
+            var ok = SetVcpWithRetry(device.Handle, VcpPowerMode, (uint)mode, device.DdcDelayMs, device.DdcRetries);
+            if (ok)
+            {
+                device.PowerMode = mode;
+            }
+
             return ok;
         }
     }
@@ -182,7 +226,7 @@ public sealed class MonitorService : IDisposable
                 return false;
             }
 
-            var ok = SetVcpWithRetry(device.Handle, VcpInputSource, (uint)value);
+            var ok = SetVcpWithRetry(device.Handle, VcpInputSource, (uint)value, device.DdcDelayMs, device.DdcRetries);
             if (ok)
             {
                 device.InputSource = value;
@@ -192,7 +236,7 @@ public sealed class MonitorService : IDisposable
         }
     }
 
-    private static void Collect(IntPtr monitor, List<MonitorDevice> target)
+    private void Collect(IntPtr monitor, List<MonitorDevice> target)
     {
         var info = new NativeMethods.MonitorInfoEx
         {
@@ -258,7 +302,11 @@ public sealed class MonitorService : IDisposable
                 IsPrimary = isPrimary
             };
 
+            var probe = Stopwatch.StartNew();
             ReadBrightness(device);
+            probe.Stop();
+            device.ProbeMilliseconds = (int)probe.ElapsedMilliseconds;
+            ApplyCompatibility(device);
             target.Add(device);
         }
     }
@@ -345,6 +393,21 @@ public sealed class MonitorService : IDisposable
             notes.Add($"RGB gain {red}/{green}/{blue} max {device.RgbGainMaximum}");
         }
 
+        if (TryGetVcp(device.Handle, VcpVolume, out var volume, out var volumeMax))
+        {
+            device.SupportsVolume = true;
+            device.Volume = (int)volume;
+            device.VolumeMaximum = (int)volumeMax;
+            notes.Add($"volume {volume}/{volumeMax}");
+        }
+
+        if (TryGetVcp(device.Handle, VcpPowerMode, out var powerMode, out _))
+        {
+            device.SupportsPowerMode = true;
+            device.PowerMode = (int)powerMode;
+            notes.Add($"power mode {powerMode}");
+        }
+
         if (notes.Count > 0)
         {
             device.Diagnostics += " Advanced: " + string.Join(", ", notes) + ".";
@@ -367,16 +430,25 @@ public sealed class MonitorService : IDisposable
         return false;
     }
 
-    private static bool SetVcpWithRetry(IntPtr handle, byte code, uint value)
+    private void ApplyCompatibility(MonitorDevice device)
+        => CompatibilityDatabaseService.ApplyTo(device, _compatibility.Database.FindEntry(device.HardwareId));
+
+    private static bool SetVcpWithRetry(IntPtr handle, byte code, uint value, int delayMs = 40, int retries = 3)
     {
-        for (var attempt = 0; attempt < 3; attempt++)
+        var attempts = Math.Clamp(retries, 1, 10);
+        var delay = Math.Clamp(delayMs, 0, 2000);
+
+        for (var attempt = 0; attempt < attempts; attempt++)
         {
             if (NativeMethods.SetVCPFeature(handle, code, value))
             {
                 return true;
             }
 
-            Thread.Sleep(40);
+            if (attempt + 1 < attempts)
+            {
+                Thread.Sleep(delay);
+            }
         }
 
         return false;

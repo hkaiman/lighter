@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "monitors": [
+    {
+      "hardwareId": "*",
+      "name": "Default",
+      "supportedVcps": [],
+      "safeMinBrightness": 0,
+      "safeMaxBrightness": 100,
+      "ddcDelayMs": 40,
+      "retries": 3,
+      "inputSources": {},
+      "quirks": []
+    },
+    {
+      "hardwareId": "LEN40A9",
+      "name": "Lenovo internal FlexView panel",
+      "supportedVcps": ["0x10", "0x12", "0x14", "0x60", "0x62", "0xD6"],
+      "safeMinBrightness": 5,
+      "safeMaxBrightness": 100,
+      "ddcDelayMs": 60,
+      "retries": 3,
+      "inputSources": {},
+      "quirks": [
+        "Laptop internal panels may fall back to WMI when DDC/CI is unavailable."
+      ]
+    }
+  ]
+}

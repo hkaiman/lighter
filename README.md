@@ -31,6 +31,7 @@ brighten everything at once.
 - **Ambient-light adaptation** that adjusts each display from a Windows light sensor, or a manual room-brightness fallback, with per-monitor curves, hysteresis and smoothing.
 - **Workspaces** that detect a saved display arrangement (home, office, laptop-only), apply base brightness/warmth/gamma/contrast and link groups, and offer to save unknown arrangements.
 - **Color calibration** per display (Kelvin, gamma, contrast) with DDC RGB-gain where supported, gamma-ramp fallback, and a Match-to-reference helper for mixed-brand monitors.
+- **Advanced monitor controls** for supported DDC displays (contrast, color preset, input source, volume, confirmed power modes) plus a bundled, hash-verified compatibility database with per-monitor quirks and timing.
 - **Settings export/import** for backup or moving to another PC.
 - **Reapplies after sleep/wake, hot-plug, and display-mode changes.**
 - **Configurable global hotkeys** for master up/down and show/hide.
@@ -218,7 +219,7 @@ built so the embedded executable is signed too.
 
 ## Roadmap
 
-Phase 4 of the Adaptive Engine (multi-monitor color matching) shipped in v1.18.0, following Phase 3 (workspaces) in v1.17.0, Phase 2 (ambient light) in v1.16.0, Phase 1 (application profiles) in v1.15.0 and Phase 0 in v1.14.0. The phased plan for the Lighter Adaptive Engine — OSD replacement, remote API and optional AI — is in
+Phase 5 of the Adaptive Engine (complete advanced controls and compatibility database) shipped in v1.19.0, following Phase 4 (color matching) in v1.18.0, Phase 3 (workspaces) in v1.17.0, Phase 2 (ambient light) in v1.16.0, Phase 1 (application profiles) in v1.15.0 and Phase 0 in v1.14.0. The phased plan for the Lighter Adaptive Engine — remote API and optional AI — is in
 [docs/adaptive-engine-roadmap.md](docs/adaptive-engine-roadmap.md).
 
 ## License

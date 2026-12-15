@@ -41,4 +41,20 @@ public sealed class MonitorDevice
 
     public bool SupportsRgbGain { get; set; }
     public int RgbGainMaximum { get; set; }
+
+    public bool SupportsVolume { get; set; }
+    public int Volume { get; set; }
+    public int VolumeMaximum { get; set; }
+
+    public bool SupportsPowerMode { get; set; }
+    public int PowerMode { get; set; }
+
+    public int ProbeMilliseconds { get; set; }
+    public int DdcDelayMs { get; set; } = 40;
+    public int DdcRetries { get; set; } = 3;
+    public int SafeMinPercent { get; set; }
+    public int SafeMaxPercent { get; set; } = 100;
+    public string CompatibilityName { get; set; } = string.Empty;
+    public List<string> CompatibilityQuirks { get; set; } = new();
+    public Dictionary<string, int> InputSourceMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }

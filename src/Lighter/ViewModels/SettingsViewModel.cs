@@ -44,6 +44,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private bool _calibrationEnabled;
     private string _selectedReferenceLabel = string.Empty;
     private string _calibrationMessage = string.Empty;
+    private string _compatibilityUpdateStatus = string.Empty;
     private string _validationMessage = string.Empty;
     private string _updateStatus = string.Empty;
     private bool _isChecking;
@@ -378,6 +379,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     }
 
     public string CalibrationMessage => _calibrationMessage;
+
+    public string CompatibilityUpdateStatus => _compatibilityUpdateStatus;
 
     public RelayCommand AddWorkspaceCommand { get; }
 
@@ -1438,6 +1441,19 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _main.ApplyCalibrationSettings(CalibrationEnabled, calibrationProfile);
 
         return true;
+    }
+
+    public async Task UpdateCompatibilityAsync()
+    {
+        _compatibilityUpdateStatus = "Updating compatibility database...";
+        OnPropertyChanged(nameof(CompatibilityUpdateStatus));
+
+        const string baseUrl = "https://raw.githubusercontent.com/hkaiman/lighter/main/src/Lighter/Assets/compatibility.json";
+        var updated = await CompatibilityDatabaseService.TryDownloadAndUpdateAsync(baseUrl, baseUrl + ".sha256");
+        _compatibilityUpdateStatus = updated
+            ? "Compatibility database updated. Restart Lighter to apply it."
+            : "Compatibility update failed or checksum did not match; the bundled database remains in use.";
+        OnPropertyChanged(nameof(CompatibilityUpdateStatus));
     }
 
     public async Task CheckUpdatesAsync()

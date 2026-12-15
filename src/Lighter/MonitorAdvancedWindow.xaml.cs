@@ -12,6 +12,7 @@ public partial class MonitorAdvancedWindow : Window
     private readonly MainViewModel _main;
     private readonly MonitorViewModel _monitor;
     private readonly DispatcherTimer _contrastTimer;
+    private readonly DispatcherTimer _volumeTimer;
     private bool _loading;
     private int _currentColorValue;
     private int _currentInputValue;
@@ -26,11 +27,13 @@ public partial class MonitorAdvancedWindow : Window
         Title = $"Advanced - {monitor.Title}";
         TitleText.Text = monitor.Title;
         SubtitleText.Text = string.IsNullOrWhiteSpace(device.Description)
-            ? $"{device.Width} × {device.Height}"
-            : $"{device.Description}  ·  {device.Width} × {device.Height}";
+            ? $"{device.Width} \u00d7 {device.Height}"
+            : $"{device.Description}  \u00b7  {device.Width} \u00d7 {device.Height}";
 
         _contrastTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _contrastTimer.Tick += OnContrastTimerTick;
+        _volumeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        _volumeTimer.Tick += OnVolumeTimerTick;
 
         var any = false;
 
@@ -76,13 +79,107 @@ public partial class MonitorAdvancedWindow : Window
             InputSection.Visibility = Visibility.Collapsed;
         }
 
+        if (device.SupportsVolume)
+        {
+            any = true;
+            var volumeStart = device.VolumeMaximum > 0
+                ? Math.Round(device.Volume * 100.0 / device.VolumeMaximum)
+                : 0;
+
+            _loading = true;
+            VolumeSlider.Value = Math.Clamp(volumeStart, 0, 100);
+            VolumeLabel.Text = $"{Math.Round(VolumeSlider.Value):0}%";
+            _loading = false;
+
+            VolumeSlider.ValueChanged += OnVolumeChanged;
+            VolumeSection.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            VolumeSection.Visibility = Visibility.Collapsed;
+        }
+
+        if (device.SupportsPowerMode)
+        {
+            any = true;
+            PowerSection.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            PowerSection.Visibility = Visibility.Collapsed;
+        }
+
         if (!any)
         {
             StatusText.Text = "This monitor does not expose any advanced controls.";
         }
+        else if (device.CompatibilityQuirks.Count > 0)
+        {
+            StatusText.Text = "Compatibility: " + string.Join(" ", device.CompatibilityQuirks);
+        }
 
         Loaded += (_, _) => ApplyDarkTitleBar();
-        Closed += (_, _) => _contrastTimer.Stop();
+        Closed += (_, _) =>
+        {
+            _contrastTimer.Stop();
+            _volumeTimer.Stop();
+        };
+    }
+
+    private void OnVolumeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        VolumeLabel.Text = $"{Math.Round(e.NewValue):0}%";
+
+        if (_loading)
+        {
+            return;
+        }
+
+        _volumeTimer.Stop();
+        _volumeTimer.Start();
+    }
+
+    private void OnVolumeTimerTick(object? sender, EventArgs e)
+    {
+        _volumeTimer.Stop();
+        var percent = (int)Math.Round(VolumeSlider.Value);
+        _ = ApplyAsync(
+            () => _main.SetVolume(_monitor, percent),
+            $"Volume set to {percent}%.",
+            "Could not set volume on this display.");
+    }
+
+    private void OnPowerClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string tag } || !int.TryParse(tag, out var mode))
+        {
+            return;
+        }
+
+        var label = mode switch
+        {
+            2 => "Standby",
+            3 => "Suspend",
+            _ => "Power off"
+        };
+
+        var result = MessageBox.Show(
+            this,
+            $"Put {_monitor.Title} into {label}? The screen may go dark until it is woken or powered back on.",
+            "Change power mode",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (result != MessageBoxResult.Yes)
+        {
+            StatusText.Text = "Power mode change cancelled.";
+            return;
+        }
+
+        _ = ApplyAsync(
+            () => _main.SetPowerMode(_monitor, mode),
+            $"Power mode set to {label}.",
+            $"Could not set {label} on this display.");
     }
 
     private void OnContrastChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -180,6 +277,14 @@ public partial class MonitorAdvancedWindow : Window
             (0x07, "Component"),
             (0x1B, "USB-C")
         };
+
+        foreach (var pair in _monitor.Device.InputSourceMap)
+        {
+            if (options.All(option => option.Value != pair.Value))
+            {
+                options.Add((pair.Value, pair.Key));
+            }
+        }
 
         if (options.All(o => o.Value != current))
         {

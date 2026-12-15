@@ -1,0 +1,58 @@
+name: Monitor compatibility report
+description: Submit DDC/CI quirks, safe ranges, input-source values or a new monitor entry for the compatibility database.
+title: "[Compatibility]: "
+labels: ["compatibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve Lighter's monitor compatibility database. Do not include personal or serial information.
+  - type: input
+    id: hardware-id
+    attributes:
+      label: Hardware ID
+      description: From Lighter Diagnostics (for example LEN40A9 or GVE2513).
+      placeholder: LEN40A9
+    validations:
+      required: true
+  - type: input
+    id: monitor-name
+    attributes:
+      label: Monitor name
+      description: Brand and model.
+      placeholder: Lenovo ThinkPad internal panel
+    validations:
+      required: true
+  - type: textarea
+    id: vcps
+    attributes:
+      label: Working VCP codes and safe ranges
+      description: Include brightness range, contrast, color preset, input source, volume, power mode, RGB gain, and any values that should be avoided.
+      placeholder: "0x10 brightness 0-100, 0x12 contrast 0-100, ..."
+    validations:
+      required: true
+  - type: input
+    id: ddc-timing
+    attributes:
+      label: DDC delay and retries
+      description: If writes are flaky, what delay (ms) and retry count work reliably?
+      placeholder: "delay 60 ms, retries 3"
+  - type: textarea
+    id: input-sources
+    attributes:
+      label: Input source values
+      description: Optional label-to-VCP value map, for example HDMI1=17, DisplayPort=15.
+      placeholder: "HDMI1=17, DisplayPort=15"
+  - type: textarea
+    id: quirks
+    attributes:
+      label: Known quirks
+      description: Describe wake behavior, input-switch issues, firmware bugs or other observations.
+      placeholder: "Switching input takes 2 seconds; brightness write fails once after wake."
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Submission
+      options:
+        - label: I tested these values on the monitor named above and agree they can be added to the bundled compatibility database.
+          required: true

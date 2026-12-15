@@ -375,7 +375,7 @@ public partial class MainWindow : Window
         try
         {
             Clipboard.SetText(_viewModel.BuildCompatibilityReport());
-            _viewModel.SetStatus("Compatibility report copied. Attach it when submitting a monitor compatibility report.");
+            _viewModel.SetStatus("Compatibility submission JSON copied. Paste it into a compatibility PR or issue report.");
         }
         catch (Exception ex)
         {

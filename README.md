@@ -33,7 +33,8 @@ brighten everything at once.
 - **Color calibration** per display (Kelvin, gamma, contrast) with DDC RGB-gain where supported, gamma-ramp fallback, and a Match-to-reference helper for mixed-brand monitors.
 - **Advanced monitor controls** for supported DDC displays: brightness, contrast, color preset, input source, volume, RGB gain and confirmed power modes (Standby/Suspend/Power off).
 - **HDR/SDR brightness management**: prefers DDC/WMI hardware brightness; uses Windows SDR white-level control on HDR displays without hardware brightness; never silently applies ineffective overlay/gamma dimming on HDR; Advanced window exposes HDR SDR brightness when supported, with baseline restore.
-- **Bundled compatibility database** keyed by hardware ID with model/firmware/connection notes, supported VCPs, color controls, safe brightness ranges, DDC delay/retries, input-source maps, quirks and test results; bundled offline, hash-verified optional updates, and a community submission issue template.
+- **Bundled compatibility database** keyed by hardware ID with model/firmware/connection notes, supported VCPs, color controls, safe brightness ranges, DDC delay/retries, input-source maps, quirks, test results and source/verified provenance; bundled offline, hash-verified optional updates, and a community submission issue template.
+- **Compatibility probe/submission runner**: Diagnostics → Compatibility copies a redacted, schema-valid database JSON entry generated from the live probe with per-test PASS/SKIP results; no automatic upload.
 - **Local REST API** (disabled by default, loopback-only, token-authenticated) for GET status/displays, setting brightness, applying profiles, blackout and SSE events, with PowerShell/curl/Home Assistant/Stream Deck examples in [docs/integrations.md](docs/integrations.md).
 - **Optional secure LAN / phone control** (off by default, explicit opt-in): HTTPS with a local self-signed certificate, one-time pairing code, per-device tokens with revocation, failed-attempt rate limiting, built-in mobile web app, audit log and a visible banner while LAN access is enabled.
 - **Reliability KPI diagnostics and release gate**: startup-to-interactive time, working set and idle CPU appear in Diagnostics against targets; `scripts/release-gate.ps1` checks version/README consistency, compatibility checksum, build, tests, publish and smoke.
@@ -226,7 +227,7 @@ built so the embedded executable is signed too.
 
 ## Roadmap
 
-Phase 11 of the Adaptive Engine (HDR/SDR brightness management) shipped in v1.25.0, following Phase 10 (release-gate automation and KPI diagnostics) in v1.24.0 and Phases 0–9. The v2.0 release gate remains. Planned follow-up phases are: Phase 12 compatibility-network expansion and automated validation, Phase 13 Windows 11 Fluent integration, Phase 14 multi-language support, and Phase 15 automated hardware validation harness. Details are in
+Phase 12 of the Adaptive Engine (compatibility probe/submission runner, provenance and automated database validation) shipped in v1.26.0, following Phase 11 (HDR/SDR brightness management) in v1.25.0 and Phases 0–10. The v2.0 release gate remains and now explicitly covers HDR/SDR/10-bit/Auto Color Management validation, measured performance KPIs, UX simplification/onboarding and distribution polish. Next are Phase 13 Windows 11 Fluent/UX integration, Phase 14 multi-language support, and Phase 15 automated hardware validation harness. Details are in
 [docs/adaptive-engine-roadmap.md](docs/adaptive-engine-roadmap.md).
 
 ## License

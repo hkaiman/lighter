@@ -2058,44 +2058,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public void OnDisplayPowerChanged() => EvaluateAdaptiveAutomation();
 
     public string BuildCompatibilityReport()
-    {
-        var payload = new
-        {
-            generatedUtc = DateTime.UtcNow.ToString("O"),
-            appVersion = UpdateService.CurrentVersion.ToString(3),
-            monitors = Monitors.Select(monitor => new
-            {
-                hardwareId = monitor.Device.HardwareId,
-                name = string.IsNullOrWhiteSpace(monitor.Device.CompatibilityModel)
-                    ? monitor.Device.Description
-                    : monitor.Device.CompatibilityModel,
-                firmware = monitor.Device.CompatibilityFirmware,
-                connection = monitor.Device.CompatibilityConnection,
-                ddcDelayMs = monitor.Device.DdcDelayMs,
-                retries = monitor.Device.DdcRetries,
-                safeMinBrightness = monitor.Device.SafeMinPercent,
-                safeMaxBrightness = monitor.Device.SafeMaxPercent,
-                supportedVcps = string.Join(",", new[]
-                {
-                    monitor.Device.Supported ? "0x10" : null,
-                    monitor.Device.SupportsContrast ? "0x12" : null,
-                    monitor.Device.SupportsColorPreset ? "0x14" : null,
-                    monitor.Device.SupportsInputSource ? "0x60" : null,
-                    monitor.Device.SupportsVolume ? "0x62" : null,
-                    monitor.Device.SupportsPowerMode ? "0xD6" : null,
-                    monitor.Device.SupportsRgbGain ? "0x16,0x18,0x1A" : null
-                }.Where(code => code is not null)),
-                inputSources = monitor.Device.InputSourceMap,
-                probeMilliseconds = monitor.Device.ProbeMilliseconds,
-                hdr = monitor.Device.HdrEnabled,
-                tenBit = monitor.Device.TenBit,
-                quirks = monitor.Device.CompatibilityQuirks,
-                testResults = monitor.Device.CompatibilityTestResults
-            }).ToList()
-        };
-
-        return JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
-    }
+        => CompatibilityProbeRunner.BuildDatabaseJson(Monitors.Select(monitor => monitor.Device));
 
     private CalibrationTarget? CalibrationTargetFor(MonitorViewModel monitor)
     {
@@ -2929,6 +2892,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 (string.IsNullOrWhiteSpace(device.CompatibilityModel) ? string.Empty : $" [{device.CompatibilityModel}]") +
                 (string.IsNullOrWhiteSpace(device.CompatibilityFirmware) ? string.Empty : $" firmware={device.CompatibilityFirmware}") +
                 (string.IsNullOrWhiteSpace(device.CompatibilityConnection) ? string.Empty : $" via {device.CompatibilityConnection}") +
+                (string.IsNullOrWhiteSpace(device.CompatibilitySource) ? string.Empty : $" source={device.CompatibilitySource} verified={device.CompatibilityVerified}") +
                 (device.CompatibilityQuirks.Count == 0 ? string.Empty : $" ({string.Join(" ", device.CompatibilityQuirks)})"));
             report.AppendLine(
                 $"    Controls: contrast={device.SupportsContrast}, color={device.SupportsColorPreset}, " +

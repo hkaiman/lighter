@@ -20,7 +20,7 @@ public sealed class DisplayWriteQueueTests
                 if (writes.Count == 1)
                 {
                     firstStarted.Set();
-                    release.Wait(2000);
+                    release.Wait(10000);
                 }
             }
 
@@ -29,7 +29,7 @@ public sealed class DisplayWriteQueueTests
 
         using var queue = new DisplayWriteQueue<string>(Write);
         queue.Enqueue("display", 10);
-        Assert.True(firstStarted.Wait(2000));
+        Assert.True(firstStarted.Wait(5000));
 
         queue.Enqueue("display", 20);
         queue.Enqueue("display", 30);

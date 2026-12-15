@@ -58,6 +58,8 @@ public sealed class MonitorDevice
     public string CompatibilityModel { get; set; } = string.Empty;
     public string CompatibilityFirmware { get; set; } = string.Empty;
     public string CompatibilityConnection { get; set; } = string.Empty;
+    public string CompatibilitySource { get; set; } = string.Empty;
+    public bool CompatibilityVerified { get; set; }
     public List<string> CompatibilityQuirks { get; set; } = new();
     public List<string> CompatibilityTestResults { get; set; } = new();
     public Dictionary<string, int> InputSourceMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);

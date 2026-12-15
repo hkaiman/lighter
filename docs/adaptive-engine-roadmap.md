@@ -1,7 +1,7 @@
 # Lighter Adaptive Engine — Product Roadmap
 
 **Status:** Proposal  
-**Baseline:** Lighter v1.25.0  
+**Baseline:** Lighter v1.26.0  
 **Date:** 2026-12-14
 
 ## Why this exists
@@ -255,6 +255,14 @@ Profiles can also be linked to presets for backward compatibility.
     get/set, gamma dimming disabled for HDR displays, Advanced HDR SDR brightness control with
     baseline restore, Diagnostics path/HDR warnings, and tests for mode selection/mapping/
     fallback warnings.
+
+- **Phase 12 — Compatibility network expansion and automated validation:** shipped in **v1.26.0**.
+  - Delivered: in-app compatibility probe runner producing a valid redacted compatibility
+    database JSON submission with per-test PASS/SKIP results (brightness, DDC probe, contrast,
+    color preset, input, volume, power, RGB gain, HDR, 10-bit), source/verified provenance fields
+    applied to devices and shown in Diagnostics, `scripts/validate-compatibility.ps1` schema and
+    checksum validation, CI validation step on every build/PR, updated bundled database (v3),
+    and probe/provenance tests.
 
 ## Phased roadmap
 
@@ -628,6 +636,8 @@ transport encryption and strict loopback-by-default tests.
 
 ### Phase 12 — Compatibility network expansion and automated validation
 
+**Status:** Shipped in v1.26.0.
+
 **Goal:** Turn the existing Phase 5/8 compatibility database into a growing, curated, verified network for real monitor, firmware and dock combinations.
 
 **Scope**
@@ -659,8 +669,12 @@ transport encryption and strict loopback-by-default tests.
 - Optional packaged/MSIX path for Start menu, notifications and Store distribution; keep the portable/Inno installer path working.
 - Keyboard navigation, screen-reader labels, reduced-motion and high-contrast support for the flyout and main window.
 - Evaluate native toast/quick actions where they add value without duplicating the tray menu.
+- UX simplification: first-run onboarding, progressive disclosure of advanced features, clear grouping of everyday vs expert controls, and discoverable undo/revert paths.
 
 **Acceptance criteria**
+
+- A first-time user can find brightness, presets and tray behavior without opening advanced pages; advanced features remain discoverable without overwhelming the main window.
+- Onboarding explains close-to-tray, the tray icon/overflow location, and how to reopen Lighter.
 
 - The flyout opens quickly from the tray on Windows 11, honors dark/light/high-contrast themes and DPI changes, and is fully keyboard accessible.
 - No dependency on undocumented shell injection; uninstall leaves no shell changes behind.
@@ -700,12 +714,13 @@ transport encryption and strict loopback-by-default tests.
 - Mock/simulated DDC/WMI backend with configurable VCP support, ranges, failures, delays and hot-plug/disconnect events for CI integration tests.
 - Self-hosted or opt-in lab runner for real monitors: scripted probe, brightness/contrast/input/volume tests, sleep/wake and dock-storm cycles; publish sanitized results to the hardware matrix.
 - Soak/stress runs for write retries, crash recovery and gamma restoration; compare against KPI targets.
+- HDR/SDR, 10-bit, Auto Color Management and GPU-driver test matrix; performance measurements (startup, RAM, idle CPU) and distribution checks (signed installer, updater/rollback, release notes, onboarding).
 - Tie results to compatibility database entries and release-gate reports.
 
 **Acceptance criteria**
 
 - CI runs deterministic DDC/WMI failure-injection suites on every build.
-- A physical-lab run produces a timestamped matrix report without manual spreadsheets.
+- A physical-lab run produces a timestamped matrix report without manual spreadsheets, including HDR/10-bit/ACM and performance results.
 - Regressions in timing, restore accuracy or write duplication fail the gate.
 - Tests cover simulator behavior and result parsing; manual checklist remains for visual verification.
 
@@ -715,10 +730,14 @@ transport encryption and strict loopback-by-default tests.
 
 ### v2.0 release gate — Universal Monitor Management
 
-v2.0 is a release gate, not a new phase: Phase 0–9 complete, real-hardware matrix updated,
-reliability KPIs and cross-feature conflict tests passing, signed release artifacts, and
-documentation updated. Phase 6 remains the next planned build; Phase 8 reliability work can
-start in parallel and is required before v2.0.
+v2.0 is a release gate, not a new phase. It requires:
+- **Real hardware matrix:** hundreds of monitor/dock/USB-C/KVM combinations recorded in `docs/hardware-testing.md` and tied to compatibility entries.
+- **HDR correctness:** HDR, SDR, 10-bit, Windows Auto Color Management and different GPU drivers validated against Phase 11 paths and fallbacks.
+- **Performance:** startup time, RAM and idle CPU measured against the KPI targets; regressions fail the gate.
+- **UX simplification:** first-run onboarding, progressive disclosure and clear discovery of advanced features without overwhelming ordinary brightness users.
+- **Distribution:** signed installer and portable exe, automatic update/rollback verification, release notes, onboarding copy and a clean uninstall.
+
+All Phase 0–15 items complete or explicitly deferred, automated release gate passing, real-hardware matrix updated, and documentation refreshed. The next build remains Phase 12; reliability work (Phase 12/15 and the gate above) takes priority over adding more major features.
 
 ## Sequencing
 
@@ -814,4 +833,6 @@ Phase 0 is mandatory. Phases 2 and 3 can run in parallel with 1 once the engine 
 - 2026-12-15 — Phase 10 release-gate automation and KPI observability shipped in v1.24.0.
 - 2026-12-15 — Added Phases 11–15 from the HDR/SDR, compatibility, Windows 11 integration, localization and hardware-testing review.
 - 2026-12-15 — Phase 11 HDR/SDR brightness management shipped in v1.25.0.
+- 2026-12-15 — Reliability-first focus folded into Phase 12/13/15 and the v2.0 gate without renumbering phases.
+- 2026-12-15 — Phase 12 compatibility probe runner, provenance and automated validation shipped in v1.26.0.
 - 2026-12-15 — v1.22.1 canonical LF checksum hashing for compatibility database.

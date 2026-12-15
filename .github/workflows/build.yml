@@ -18,6 +18,10 @@ jobs:
         with:
           dotnet-version: "9.0.x"
 
+      - name: Validate compatibility database
+        shell: pwsh
+        run: ./scripts/validate-compatibility.ps1
+
       - name: Build
         run: dotnet build Lighter.sln -c Release
 

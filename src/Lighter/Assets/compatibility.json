@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "monitors": [
     {
       "hardwareId": "*",
@@ -8,6 +8,8 @@
       "model": "",
       "firmware": "",
       "connection": "",
+      "source": "maintainer",
+      "verified": true,
       "supportedVcps": [],
       "colorControls": [],
       "testResults": [],
@@ -25,6 +27,8 @@
       "model": "Internal FlexView panel",
       "firmware": "",
       "connection": "Internal eDP",
+      "source": "maintainer",
+      "verified": true,
       "supportedVcps": ["0x10", "0x12", "0x14", "0x60", "0x62", "0xD6"],
       "colorControls": ["Warmth gamma ramp", "Color calibration gamma fallback"],
       "testResults": [

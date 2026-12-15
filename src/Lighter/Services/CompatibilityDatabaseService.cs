@@ -66,6 +66,8 @@ public sealed class CompatibilityDatabaseService
             .Select(value => value.Trim()));
         device.CompatibilityFirmware = entry.Firmware ?? string.Empty;
         device.CompatibilityConnection = entry.Connection ?? string.Empty;
+        device.CompatibilitySource = string.IsNullOrWhiteSpace(entry.Source) ? "community" : entry.Source.Trim();
+        device.CompatibilityVerified = entry.Verified;
         device.CompatibilityTestResults = (entry.TestResults ?? new List<string>())
             .Where(result => !string.IsNullOrWhiteSpace(result))
             .Select(result => result.Trim())

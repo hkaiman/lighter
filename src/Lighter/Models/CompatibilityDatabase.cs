@@ -10,6 +10,8 @@ public sealed class MonitorCompatibilityEntry
     public string Model { get; set; } = string.Empty;
     public string Firmware { get; set; } = string.Empty;
     public string Connection { get; set; } = string.Empty;
+    public string Source { get; set; } = "community";
+    public bool Verified { get; set; }
     public List<string>? SupportedVcps { get; set; }
     public List<string>? ColorControls { get; set; }
     public List<string>? TestResults { get; set; }

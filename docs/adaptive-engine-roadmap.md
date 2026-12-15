@@ -1,7 +1,7 @@
 # Lighter Adaptive Engine — Product Roadmap
 
 **Status:** Proposal  
-**Baseline:** Lighter v1.27.0  
+**Baseline:** Lighter v1.28.0  
 **Date:** 2026-12-14
 
 ## Why this exists
@@ -270,6 +270,14 @@ Profiles can also be linked to presets for backward compatibility.
     keyboard Escape/tab-cycle support, automation labels, and first-run onboarding covering
     sliders, presets, close-to-tray, hidden-icons/taskbar pinning and show/hide hotkey.
   - Deferred to the v2.0 UX/distribution gate: full light theme, optional MSIX/Store packaging.
+
+- **Phase 14 — Multi-language support:** partially shipped in **v1.28.0**.
+  - Delivered: embedded JSON localization catalog with English and Bahasa Melayu, live runtime
+    language switching, system-language default with English fallback, localized main shell,
+    sidebar navigation, quick panel, tray menu, onboarding, settings page headings and language
+    selector, embedded-catalog completeness/fallback tests, and translation guide. Remaining for
+    v2.0 polish: full translation of settings body/validation/diagnostics strings, installer/docs
+    localization, and RTL layout checks.
 
 ## Phased roadmap
 
@@ -695,6 +703,8 @@ transport encryption and strict loopback-by-default tests.
 
 ### Phase 14 — Multi-language support
 
+**Status:** Partially shipped in v1.28.0 (en/ms shell, nav, quick panel, tray, onboarding, settings headings, runtime switch; full string coverage/RTL/docs localization deferred to v2.0 polish).
+
 **Goal:** Make Lighter usable internationally with complete, validated localizations.
 
 **Scope**
@@ -845,4 +855,5 @@ Phase 0 is mandatory. Phases 2 and 3 can run in parallel with 1 once the engine 
 - 2026-12-15 — Reliability-first focus folded into Phase 12/13/15 and the v2.0 gate without renumbering phases.
 - 2026-12-15 — Phase 12 compatibility probe runner, provenance and automated validation shipped in v1.26.0.
 - 2026-12-15 — Phase 13 Fluent quick panel, high-contrast fallback and first-run onboarding shipped in v1.27.0 (light theme/MSIX deferred).
+- 2026-12-15 — Phase 14 localization foundation (en/ms shell, tray, quick panel, onboarding, live switch) shipped in v1.28.0.
 - 2026-12-15 — v1.22.1 canonical LF checksum hashing for compatibility database.

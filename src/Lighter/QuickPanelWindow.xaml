@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Title="Quick controls - Lighter"
+        Title="{DynamicResource L_quick_title}"
         Width="400"
         Height="560"
         MinWidth="340"
@@ -39,11 +39,11 @@
             </Grid.RowDefinitions>
 
             <Grid>
-                <TextBlock Text="Quick controls"
+                <TextBlock Text="{DynamicResource L_quick_title}"
                            FontSize="20"
                            FontWeight="SemiBold"
                            VerticalAlignment="Center" />
-                <Button Content="Close"
+                <Button Content="{DynamicResource L_quick_close}"
                         Click="OnCloseClick"
                         Style="{StaticResource GhostButton}"
                         AutomationProperties.Name="Close quick controls"
@@ -68,7 +68,7 @@
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <Grid>
-                                <TextBlock Text="All displays"
+                                <TextBlock Text="{DynamicResource L_quick_allDisplays}"
                                            FontSize="13"
                                            FontWeight="SemiBold" />
                                 <TextBlock Text="{Binding GlobalPercentLabel}"
@@ -125,7 +125,7 @@
             </ScrollViewer>
 
             <TextBlock Grid.Row="2"
-                       Text="Changes apply immediately. Esc closes this panel."
+                       Text="{DynamicResource L_quick_changesApply}"
                        FontSize="10.5"
                        Foreground="{StaticResource TextSecondaryBrush}"
                        Margin="0,10,0,0" />

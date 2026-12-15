@@ -20,7 +20,7 @@
                         Margin="0,0,0,12">
                     <StackPanel>
                         <Grid>
-                            <TextBlock Text="Presets"
+                            <TextBlock Text="{DynamicResource L_settings_presets}"
                                        FontSize="14"
                                        FontWeight="SemiBold"
                                        VerticalAlignment="Center" />
@@ -102,7 +102,7 @@
                         BorderThickness="1"
                         Margin="0,0,0,12">
                     <StackPanel>
-                        <TextBlock Text="Hotkeys"
+                        <TextBlock Text="{DynamicResource L_settings_hotkeys}"
                                    FontSize="14"
                                    FontWeight="SemiBold" />
                         <TextBlock Text="Click Record, then press the combination you want."
@@ -223,7 +223,7 @@
                         Margin="0,0,0,12">
                     <StackPanel>
                         <Grid>
-                            <TextBlock Text="Schedules"
+                            <TextBlock Text="{DynamicResource L_settings_schedules}"
                                        FontSize="14"
                                        FontWeight="SemiBold"
                                        VerticalAlignment="Center" />
@@ -385,7 +385,7 @@
                         BorderThickness="1"
                         Margin="0,0,0,12">
                     <StackPanel>
-                        <TextBlock Text="Color &amp; dimming"
+                        <TextBlock Text="{DynamicResource L_settings_color}"
                                    FontSize="14"
                                    FontWeight="SemiBold" />
                         <TextBlock Text="Warmth reduces blue light on every display using the gamma ramp."
@@ -436,7 +436,7 @@
                         BorderThickness="1"
                         Margin="0,0,0,12">
                     <StackPanel>
-                        <TextBlock Text="Automation"
+                        <TextBlock Text="{DynamicResource L_settings_automation}"
                                    FontSize="14"
                                    FontWeight="SemiBold" />
                         <TextBlock Text="Automatic brightness changes based on power state."
@@ -523,7 +523,7 @@
                             Margin="0,0,0,12">
                         <StackPanel>
                             <Grid>
-                                <TextBlock Text="Color calibration"
+                                <TextBlock Text="{DynamicResource L_settings_calibration}"
                                            FontSize="14"
                                            FontWeight="SemiBold"
                                            VerticalAlignment="Center" />
@@ -623,7 +623,7 @@
                             Margin="0,0,0,12">
                         <StackPanel>
                             <Grid>
-                                <TextBlock Text="Workspaces"
+                                <TextBlock Text="{DynamicResource L_settings_workspaces}"
                                            FontSize="14"
                                            FontWeight="SemiBold"
                                            VerticalAlignment="Center" />
@@ -749,7 +749,7 @@
                             BorderThickness="1"
                             Margin="0,0,0,12">
                         <StackPanel>
-                            <TextBlock Text="Ambient light"
+                            <TextBlock Text="{DynamicResource L_settings_ambient}"
                                        FontSize="14"
                                        FontWeight="SemiBold" />
                             <TextBlock Text="Adapt display brightness to a Windows light sensor, or use the manual room-brightness fallback. Ambient adaptation runs below app profiles and schedules."
@@ -842,7 +842,7 @@
                         Margin="0,0,0,12">
                     <StackPanel>
                         <Grid>
-                            <TextBlock Text="Profiles"
+                            <TextBlock Text="{DynamicResource L_settings_profiles}"
                                        FontSize="14"
                                        FontWeight="SemiBold"
                                        VerticalAlignment="Center" />
@@ -954,7 +954,7 @@
                         Margin="0,0,0,12">
                     <StackPanel>
                         <Grid>
-                            <TextBlock Text="Application rules"
+                            <TextBlock Text="{DynamicResource L_settings_rules}"
                                        FontSize="14"
                                        FontWeight="SemiBold"
                                        VerticalAlignment="Center" />
@@ -1042,7 +1042,7 @@
                             BorderThickness="1"
                             Margin="0,0,0,12">
                         <StackPanel>
-                            <TextBlock Text="AI assistant"
+                            <TextBlock Text="{DynamicResource L_settings_assistant}"
                                        FontSize="14"
                                        FontWeight="SemiBold" />
                             <TextBlock Text="Describe an environment in plain language. Offline templates always work and never send prompts anywhere. A proposal is only a preview until you press Apply, and nothing is saved until you press Save."
@@ -1151,7 +1151,7 @@
                         BorderThickness="1"
                         Margin="0,0,0,12">
                     <StackPanel>
-                        <TextBlock Text="Integration"
+                        <TextBlock Text="{DynamicResource L_settings_integration}"
                                    FontSize="14"
                                    FontWeight="SemiBold" />
                         <CheckBox Content="Start with Windows"
@@ -1283,6 +1283,24 @@
                                    Foreground="{StaticResource TextSecondaryBrush}"
                                    Margin="0,8,0,0"
                                    TextWrapping="Wrap" />
+                        <TextBlock Text="{DynamicResource L_settings_language}"
+                                   FontSize="13.5"
+                                   FontWeight="SemiBold"
+                                   Margin="0,18,0,0" />
+                        <ComboBox Width="220"
+                                  HorizontalAlignment="Left"
+                                  Margin="0,8,0,0"
+                                  SelectedValuePath="Tag"
+                                  SelectedValue="{Binding Language, Mode=TwoWay}">
+                            <ComboBoxItem Content="{DynamicResource L_language_system}" Tag="system" />
+                            <ComboBoxItem Content="{DynamicResource L_language_en}" Tag="en" />
+                            <ComboBoxItem Content="{DynamicResource L_language_ms}" Tag="ms" />
+                        </ComboBox>
+                        <TextBlock Text="Language changes apply immediately to the shell, navigation, quick panel, tray menu and settings page headings."
+                                   FontSize="10.5"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Margin="0,6,0,0"
+                                   TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
 
@@ -1300,7 +1318,7 @@
                         BorderBrush="{StaticResource StrokeBrush}"
                         BorderThickness="1">
                     <StackPanel>
-                        <TextBlock Text="Updates"
+                        <TextBlock Text="{DynamicResource L_settings_updates}"
                                    FontSize="14"
                                    FontWeight="SemiBold" />
                         <TextBlock Text="{Binding CurrentVersionText}"

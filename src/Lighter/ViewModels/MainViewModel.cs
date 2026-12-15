@@ -274,6 +274,16 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(OnboardingVisibility));
     }
 
+    public string Language => _settings.Language;
+
+    public void ApplyLanguage(string language)
+    {
+        _settings.Language = string.IsNullOrWhiteSpace(language) ? "system" : language.Trim().ToLowerInvariant();
+        SaveNow();
+        LocalizationService.Apply(_settings.Language);
+        OnPropertyChanged(nameof(Language));
+    }
+
     public bool AiProviderEnabled => _settings.AiProviderEnabled;
 
     public string AiProviderEndpoint => _settings.AiProviderEndpoint;

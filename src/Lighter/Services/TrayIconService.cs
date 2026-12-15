@@ -26,6 +26,9 @@ public sealed class TrayIconService : IDisposable
     private readonly Func<string?> _getPinnedProfile;
     private readonly Action _showQuickControls;
     private readonly Forms.ToolStripMenuItem _profilesMenu;
+    private readonly Forms.ToolStripMenuItem _showItem;
+    private readonly Forms.ToolStripMenuItem _quickItem;
+    private readonly Forms.ToolStripMenuItem _exitItem;
     private bool _balloonShown;
     private bool _disposed;
 
@@ -55,33 +58,34 @@ public sealed class TrayIconService : IDisposable
         _monitors.CollectionChanged += OnMonitorsChanged;
         _profiles.CollectionChanged += OnProfilesChanged;
 
-        var showItem = new Forms.ToolStripMenuItem("Show Lighter");
-        showItem.Click += (_, _) => ShowWindow();
+        _showItem = new Forms.ToolStripMenuItem(LocalizationService.T("tray.show"));
+        _showItem.Click += (_, _) => ShowWindow();
 
-        var quickItem = new Forms.ToolStripMenuItem("Quick controls");
-        quickItem.Click += (_, _) => _showQuickControls();
+        _quickItem = new Forms.ToolStripMenuItem(LocalizationService.T("tray.quick"));
+        _quickItem.Click += (_, _) => _showQuickControls();
 
-        _presetMenu = new Forms.ToolStripMenuItem("Presets");
+        _presetMenu = new Forms.ToolStripMenuItem(LocalizationService.T("tray.presets"));
         RebuildPresetMenu();
 
-        _displaysMenu = new Forms.ToolStripMenuItem("Displays");
+        _displaysMenu = new Forms.ToolStripMenuItem(LocalizationService.T("tray.displays"));
         RebuildDisplaysMenu();
 
-        _profilesMenu = new Forms.ToolStripMenuItem("Profiles");
+        _profilesMenu = new Forms.ToolStripMenuItem(LocalizationService.T("tray.profiles"));
         _profilesMenu.DropDownOpening += (_, _) => RebuildProfilesMenu();
         RebuildProfilesMenu();
 
-        var exitItem = new Forms.ToolStripMenuItem("Exit");
-        exitItem.Click += (_, _) => _exit();
+        _exitItem = new Forms.ToolStripMenuItem(LocalizationService.T("tray.exit"));
+        _exitItem.Click += (_, _) => _exit();
 
         _menu = new Forms.ContextMenuStrip();
-        _menu.Items.Add(showItem);
-        _menu.Items.Add(quickItem);
+        _menu.Items.Add(_showItem);
+        _menu.Items.Add(_quickItem);
         _menu.Items.Add(_presetMenu);
         _menu.Items.Add(_displaysMenu);
         _menu.Items.Add(_profilesMenu);
         _menu.Items.Add(new Forms.ToolStripSeparator());
-        _menu.Items.Add(exitItem);
+        _menu.Items.Add(_exitItem);
+        LocalizationService.LanguageChanged += OnLanguageChanged;
 
         _icon = new Forms.NotifyIcon
         {
@@ -101,6 +105,19 @@ public sealed class TrayIconService : IDisposable
 
     private void OnPresetsChanged(object? sender, NotifyCollectionChangedEventArgs e) => RebuildPresetMenu();
 
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        _showItem.Text = LocalizationService.T("tray.show");
+        _quickItem.Text = LocalizationService.T("tray.quick");
+        _presetMenu.Text = LocalizationService.T("tray.presets");
+        _displaysMenu.Text = LocalizationService.T("tray.displays");
+        _profilesMenu.Text = LocalizationService.T("tray.profiles");
+        _exitItem.Text = LocalizationService.T("tray.exit");
+        RebuildPresetMenu();
+        RebuildDisplaysMenu();
+        RebuildProfilesMenu();
+    }
+
     private void OnMonitorsChanged(object? sender, NotifyCollectionChangedEventArgs e) => RebuildDisplaysMenu();
 
     private void OnProfilesChanged(object? sender, NotifyCollectionChangedEventArgs e) => RebuildProfilesMenu();
@@ -110,7 +127,7 @@ public sealed class TrayIconService : IDisposable
         _profilesMenu.DropDownItems.Clear();
         var pinned = _getPinnedProfile();
 
-        var autoItem = new Forms.ToolStripMenuItem("Auto (app rules)")
+        var autoItem = new Forms.ToolStripMenuItem(LocalizationService.T("tray.auto"))
         {
             Checked = string.IsNullOrWhiteSpace(pinned)
         };
@@ -131,7 +148,7 @@ public sealed class TrayIconService : IDisposable
 
         if (_profiles.Count == 0)
         {
-            _profilesMenu.DropDownItems.Add(new Forms.ToolStripMenuItem("(no profiles)") { Enabled = false });
+            _profilesMenu.DropDownItems.Add(new Forms.ToolStripMenuItem(LocalizationService.T("tray.noProfiles")) { Enabled = false });
         }
     }
 
@@ -155,7 +172,7 @@ public sealed class TrayIconService : IDisposable
 
         if (_displaysMenu.DropDownItems.Count == 0)
         {
-            _displaysMenu.DropDownItems.Add(new Forms.ToolStripMenuItem("(no displays)") { Enabled = false });
+            _displaysMenu.DropDownItems.Add(new Forms.ToolStripMenuItem(LocalizationService.T("tray.noDisplays")) { Enabled = false });
         }
     }
 
@@ -179,7 +196,7 @@ public sealed class TrayIconService : IDisposable
 
         if (_presetMenu.DropDownItems.Count == 0)
         {
-            _presetMenu.DropDownItems.Add(new Forms.ToolStripMenuItem("(no presets)") { Enabled = false });
+            _presetMenu.DropDownItems.Add(new Forms.ToolStripMenuItem(LocalizationService.T("tray.noPresets")) { Enabled = false });
         }
     }
 
@@ -264,6 +281,7 @@ public sealed class TrayIconService : IDisposable
         _presets.CollectionChanged -= OnPresetsChanged;
         _monitors.CollectionChanged -= OnMonitorsChanged;
         _profiles.CollectionChanged -= OnProfilesChanged;
+        LocalizationService.LanguageChanged -= OnLanguageChanged;
         _icon.Visible = false;
         _icon.Dispose();
         _menu.Dispose();

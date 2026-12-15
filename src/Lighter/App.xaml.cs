@@ -13,8 +13,9 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         KpiTracker.MarkStartup();
-        CrashLogger.Initialize();
         var command = CommandParser.Parse(e.Args);
+        LocalizationService.Initialize(SettingsStore.Load().Language);
+        CrashLogger.Initialize();
 
         if (string.Equals(command, "register-uri", StringComparison.Ordinal))
         {

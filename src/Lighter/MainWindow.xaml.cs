@@ -323,7 +323,7 @@ public partial class MainWindow : Window
         SettingsActions.Visibility = isSettings ? Visibility.Visible : Visibility.Collapsed;
         DiagnosticsActions.Visibility = isDiagnostics ? Visibility.Visible : Visibility.Collapsed;
 
-        SectionTitle.Text = section;
+        SectionTitle.Text = LocalizationService.SectionTitle(section);
         ValidationText.Text = string.Empty;
 
         if (isSettings)

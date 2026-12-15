@@ -49,6 +49,7 @@ brighten everything at once.
 - **Command line and `lighter://` automation** for scripts and Stream Deck.
 - **Quick controls panel** (Fluent-style borderless rounded flyout with system backdrop fallback, keyboard access and screen-reader labels) and a per-display tray menu with preset levels.
 - **First-run onboarding** explaining per-display/master sliders, presets, close-to-tray behavior, the hidden-icons/taskbar icon and the show/hide hotkey; dismissible and remembered.
+- **Multi-language support** with runtime language selector (System default, English, Bahasa Melayu), localized shell/sidebar/quick panel/tray menu/onboarding/settings headings, and English fallback.
 - **Start minimized** to the tray, with a matching installer option.
 - **Per-display schedules** — multiple time windows, each targeting all displays or a single display, with optional **sunset → sunrise** timing based on your latitude/longitude.
 - **Diagnostics** report with per-display backend, DDC/CI errors, probe timing, compatibility entry/quirks, HDR/10-bit mode, calibration state and automation reasoning, plus an exportable diagnostics zip and redacted compatibility report copy for the GitHub issue template.
@@ -228,7 +229,7 @@ built so the embedded executable is signed too.
 
 ## Roadmap
 
-Phase 13 of the Adaptive Engine (Fluent quick panel, high-contrast fallback and first-run onboarding; light theme/MSIX packaging deferred to v2.0 polish) shipped in v1.27.0, following Phase 12 (compatibility probe/validation) in v1.26.0, Phase 11 (HDR/SDR) in v1.25.0 and Phases 0–10. The v2.0 release gate remains. Next are Phase 14 multi-language support and Phase 15 automated hardware validation harness. Details are in
+Phase 14 of the Adaptive Engine (multi-language foundation: English + Bahasa Melayu shell/navigation/quick panel/tray/onboarding/settings headings with live switching; full-string/docs/RTL translations deferred to v2.0 polish) shipped in v1.28.0, following Phase 13 (Fluent quick panel/onboarding) in v1.27.0, Phase 12 in v1.26.0, Phase 11 in v1.25.0 and Phases 0–10. The v2.0 release gate remains. Next is Phase 15 automated hardware validation harness. Details are in
 [docs/adaptive-engine-roadmap.md](docs/adaptive-engine-roadmap.md).
 
 ## License

@@ -58,6 +58,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private string _aiProviderApiKey = string.Empty;
     private bool _lanEnabled;
     private string _lanPortText = "47821";
+    private string _language = "system";
     private readonly AiAssistantService _aiAssistant = new();
     private string _validationMessage = string.Empty;
     private string _updateStatus = string.Empty;
@@ -109,6 +110,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _aiProviderApiKey = main.AiProviderApiKey;
         _lanEnabled = main.LanEnabled;
         _lanPortText = main.LanPort.ToString(CultureInfo.InvariantCulture);
+        _language = main.Language;
         LanDevices = new ObservableCollection<LanPairedDevice>(main.PairedLanDevices);
         GenerateLanPairingCodeCommand = new RelayCommand(() =>
         {
@@ -521,6 +523,21 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             }
 
             _lanPortText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string Language
+    {
+        get => _language;
+        set
+        {
+            if (_language == value)
+            {
+                return;
+            }
+
+            _language = value;
             OnPropertyChanged();
         }
     }
@@ -1752,6 +1769,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _main.ApplyApiSettings(ApiEnabled, apiPort, ApiToken);
         _main.ApplyAiSettings(AiProviderEnabled, AiProviderEndpoint, AiProviderModel, AiProviderApiKey);
         _main.ApplyLanSettings(LanEnabled, lanPort);
+        _main.ApplyLanguage(Language);
         RefreshLanDevices();
 
         return true;

@@ -230,12 +230,13 @@ built so the embedded executable is signed too.
 
 ## Roadmap
 
-Phase 15 of the Adaptive Engine (simulated DDC/WMI harness, opt-in hardware lab report and matrix generation) shipped in v1.29.0, completing Phases 0–15. The v2.0 release gate remains: real-hardware matrix validation, HDR/10-bit/ACM/GPU checks, measured KPIs, UX/full-localization polish and signed distribution/release notes. Details are in
+Phase 15 of the Adaptive Engine (simulated DDC/WMI harness, opt-in hardware lab report and matrix generation) shipped in v1.29.1, completing Phases 0–15. The v2.0 release gate remains: real-hardware matrix validation, HDR/10-bit/ACM/GPU checks, measured KPIs, UX/full-localization polish and signed distribution/release notes. Details are in
 [docs/adaptive-engine-roadmap.md](docs/adaptive-engine-roadmap.md).
 
 ## License
 
 [MIT](LICENSE)
+
 
 
 

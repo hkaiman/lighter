@@ -1,7 +1,7 @@
 # Lighter Adaptive Engine — Product Roadmap
 
 **Status:** Proposal  
-**Baseline:** Lighter v1.29.0  
+**Baseline:** Lighter v1.29.1  
 **Date:** 2026-12-14
 
 ## Why this exists
@@ -867,3 +867,4 @@ Phase 0 is mandatory. Phases 2 and 3 can run in parallel with 1 once the engine 
 - 2026-12-15 — Phase 14 localization foundation (en/ms shell, tray, quick panel, onboarding, live switch) shipped in v1.28.0.
 - 2026-12-15 — Phase 15 simulated DDC/WMI harness and opt-in hardware lab report shipped in v1.29.0.
 - 2026-12-15 — v1.22.1 canonical LF checksum hashing for compatibility database.
+

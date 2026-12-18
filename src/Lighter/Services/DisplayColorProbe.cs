@@ -245,6 +245,7 @@ public static class DisplayColorProbe
     {
         public SourceInfo Source;
         public TargetInfo Target;
+        public uint Flags;
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 128)]
